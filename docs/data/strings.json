@@ -1,0 +1,56 @@
+{
+  "topics": {
+    "imagery": {
+      "title": "What you are seeing",
+      "body": "The daytime ground is {daySource}: {dayDetail}. Snow and sea ice are today's real maps. The land colors show how this month usually looks. {snowDetail} Night uses city lights instead of the satellite's own night picture. License: {dayLicense}."
+    },
+    "terminator": {
+      "title": "Day, night, and twilight",
+      "body": "The shadow line is the terminator. It is every place the Sun is on the horizon right now. It tilts through the year because Earth's axis leans 23.4 degrees. In late December the Sun is overhead near 23.4 degrees south, so the Arctic has polar night and Antarctica has the midnight Sun; in late June it is the other way round. Twilight is only the thin warm edge where the Sun is a few degrees below the horizon. The lighting follows the clock, including any time offset."
+    },
+    "subsolar": {
+      "title": "The subsolar point",
+      "body": "This is the place the Sun is directly overhead. Its latitude is the Sun's declination, so it moves between the tropics over the year. Its longitude moves west about 15° an hour as Earth turns. The Follow subsolar view looks straight down at that point, so the globe is fully lit."
+    },
+    "citylights": {
+      "title": "City lights",
+      "body": "The night side uses NASA's Black Marble, a map of stable lights, not a photo from tonight. Real clouds can hide them. The separate cloud layer is what moves; the lights stay put. License: public domain (NASA)."
+    },
+    "clouds": {
+      "title": "Clouds",
+      "body": "Clouds are their own shell, a few kilometres above the surface. Source: {cloudSource}, {cloudAge}. {cloudDetail} Cold, high cloud is more opaque. The layer is bright on the day side, faint at night, and it darkens the ground underneath on the sunlit side. When the global mosaic is missing, GOES infrared from NASA GIBS and a coarse Open-Meteo cloud forecast fill the gaps. Motion between updates is capped at about two hours."
+    },
+    "lightning": {
+      "title": "Lightning",
+      "body": "{lightningDetail} GOES-East and GOES-West see the Americas and the oceans on either side. Europe, Africa, Asia and Australia are outside their view, so no flashes are drawn there. Each flash shines for its real length, a fraction of a second, then fades within about 3 seconds, brighter on the night side."
+    },
+    "aurora": {
+      "title": "Aurora and Kp",
+      "body": "The glow follows NOAA's OVATION model, a 1° forecast of aurora strength. {auroraDetail} It is {auroraAge}. {auroraStorm} Green is the common color; red appears where the forecast is stronger. It is drawn on the night side only. Kp is the planetary geomagnetic index. Around 1–3 is quiet. 5 or higher is a G-scale storm, and those forecasts are added to the event list. Current Kp is {kp}."
+    },
+    "tides": {
+      "title": "Ocean tide",
+      "body": "The optional color on the oceans is the equilibrium tide: the shape of the water surface if the ocean could respond at once to the Moon and the Sun. It includes the familiar constituents (M2, S2, N2, K1, O1 and the rest of the degree-2 tide) because it uses their real positions, not a short list of waves. Real coasts are often larger because the ocean resonates. Near a US shore, when you are zoomed in, the next high and low come from NOAA tide predictions. Shorelines are not animated."
+    },
+    "bulge": {
+      "title": "The tidal bulge",
+      "body": "The Moon and the Sun pull Earth into a slight egg shape, bulging toward and away from each of them. The solid Earth moves by about half a metre, using Love number h2 = 0.6. At true scale that is far less than a pixel. The slider is an exaggeration, currently ×{bulge}. Above 1, the label says so, and a faint line points toward the Moon. Spring tides happen when the Moon and Sun line up; neap tides when they are at right angles."
+    },
+    "shape": {
+      "title": "Earth is not a sphere",
+      "body": "The globe is the WGS84 ellipsoid: 6378.137 km at the equator and 6356.752 km at the poles, a flattening of 1/298.257. The equator stands about 21 km farther from the center than the poles. You can just see it if you look for a slightly wider waist. Terrain shading comes from a public-domain elevation normal map, so low Sun angles darken slopes that face away from the Sun."
+    },
+    "moonlight": {
+      "title": "Moonlight",
+      "body": "On the night side, land, snow, and clouds pick up a little light from the Moon. The brightness follows the real phase and where the Moon is in the sky. A full Moon lights the night side more than a crescent. The Moon itself is drawn in the starfield when it is in view, and Earth's globe hides it when it is behind the planet."
+    },
+    "starfield": {
+      "title": "The starfield",
+      "body": "You are looking down at {location}. The stars behind the globe are the ones in that line of sight, around the nadir, opposite your zenith. Their spin is Greenwich sidereal time, so the field is the sky for this moment and it drifts as Earth turns. Brightness and color follow magnitude and the B−V color index. Names are the IAU star names. Lines, when enabled, are the traditional constellation figures."
+    },
+    "events": {
+      "title": "The event list",
+      "body": "Times are UTC. The list is computed in the browser from astronomy-engine: moon phases, the next solar and lunar eclipses, equinoxes and solstices, meteor-shower peaks, oppositions, greatest elongations, and close planet pairings. Geomagnetic storms from the NOAA Kp forecast are added when Kp is predicted to reach 5 or a G-scale is set. A time offset moves this list with the simulated clock."
+    }
+  }
+}

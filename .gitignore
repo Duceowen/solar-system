@@ -1,0 +1,4 @@
+tools/fetcher/logs/
+__pycache__/
+*.pyc
+

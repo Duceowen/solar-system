@@ -1,0 +1,166 @@
+{
+ "source": "USGS Gazetteer of Planetary Nomenclature (IAU WGPSN), IO_nomenclature_center_pts; lon positive east",
+ "io_note": "Io is the most volcanic world we know. Juno found 242 hot spots.",
+ "features": [
+  {
+   "name": "Loki Patera",
+   "type": "Patera, paterae",
+   "lat": 13.01,
+   "lon": 51.21,
+   "tier": 2,
+   "note": "Io's most powerful volcano, a lava lake bigger than many cities."
+  },
+  {
+   "name": "Pele",
+   "type": "Eruptive center",
+   "lat": -18.71,
+   "lon": 104.72,
+   "tier": 2,
+   "note": ""
+  },
+  {
+   "name": "Pillan Patera",
+   "type": "Patera, paterae",
+   "lat": -12.3,
+   "lon": 116.71,
+   "tier": 3,
+   "note": ""
+  },
+  {
+   "name": "Marduk",
+   "type": "Eruptive center",
+   "lat": -29.64,
+   "lon": 150.1,
+   "tier": 3,
+   "note": ""
+  },
+  {
+   "name": "Prometheus",
+   "type": "Eruptive center",
+   "lat": -1.52,
+   "lon": -153.94,
+   "tier": 3,
+   "note": ""
+  },
+  {
+   "name": "Zamama",
+   "type": "Eruptive center",
+   "lat": 18.7,
+   "lon": -172.29,
+   "tier": 3,
+   "note": ""
+  },
+  {
+   "name": "Culann Patera",
+   "type": "Patera, paterae",
+   "lat": -19.88,
+   "lon": -160.11,
+   "tier": 3,
+   "note": "Juno saw a new plume source here in 2023-2024."
+  },
+  {
+   "name": "Seth Patera",
+   "type": "Patera, paterae",
+   "lat": -5.31,
+   "lon": -132.03,
+   "tier": 3,
+   "note": "Juno saw a new plume source here in 2023-2024."
+  },
+  {
+   "name": "Mixcoatl",
+   "type": "Fluctus, fluctūs",
+   "lat": -46.32,
+   "lon": -141.15,
+   "tier": 3,
+   "note": "Juno saw a new plume source here in 2023-2024."
+  },
+  {
+   "name": "Thor",
+   "type": "Eruptive center",
+   "lat": 39.2,
+   "lon": -133.12,
+   "tier": 3,
+   "note": ""
+  },
+  {
+   "name": "Tvashtar Paterae",
+   "type": "Patera, paterae",
+   "lat": 62.76,
+   "lon": -123.53,
+   "tier": 3,
+   "note": ""
+  },
+  {
+   "name": "Amirani",
+   "type": "Eruptive center",
+   "lat": 25.02,
+   "lon": -115.18,
+   "tier": 3,
+   "note": ""
+  },
+  {
+   "name": "Tonatiuh",
+   "type": "Eruptive center",
+   "lat": 52.0,
+   "lon": -77.0,
+   "tier": 3,
+   "note": "Juno saw a new plume source here in 2023-2024."
+  },
+  {
+   "name": "Hi'iaka Patera",
+   "type": "Patera, paterae",
+   "lat": -3.55,
+   "lon": -79.48,
+   "tier": 3,
+   "note": ""
+  },
+  {
+   "name": "Masubi",
+   "type": "Eruptive center",
+   "lat": -50.29,
+   "lon": -57.3,
+   "tier": 3,
+   "note": "Juno saw two new lava flows here."
+  },
+  {
+   "name": "Janus Patera",
+   "type": "Patera, paterae",
+   "lat": -4.56,
+   "lon": -39.02,
+   "tier": 3,
+   "note": ""
+  },
+  {
+   "name": "Kanehekili Fluctus",
+   "type": "Fluctus, fluctūs",
+   "lat": -17.18,
+   "lon": -33.37,
+   "tier": 3,
+   "note": ""
+  },
+  {
+   "name": "Nusku Patera",
+   "type": "Patera, paterae",
+   "lat": -64.96,
+   "lon": -3.61,
+   "tier": 3,
+   "note": "A red ring about 1,100 km across formed here in early 2024."
+  },
+  {
+   "name": "Surt",
+   "type": "Eruptive center",
+   "lat": 45.37,
+   "lon": 22.79,
+   "tier": 3,
+   "note": ""
+  },
+  {
+   "name": "Daedalus Patera",
+   "type": "Patera, paterae",
+   "lat": 19.5,
+   "lon": 85.69,
+   "tier": 3,
+   "note": ""
+  }
+ ]
+}

@@ -1,0 +1,16 @@
+{
+  "_comment": "Annual meteor showers: International Meteor Organization, 2027 Meteor Shower Calendar (doi 10.13140/RG.2.2.16856.46082); parent bodies from JPL's meteor streams list (https://ssd.jpl.nasa.gov/sb/meteor_streams.html). active: [month, day] start and end. peakSolLon: solar longitude of the peak (J2000, deg); the peak moment each year is worked out in the wallpaper (when the Earth's heliocentric ecliptic longitude + 180 deg equals it), never a fixed date. radiant: RA, Dec (J2000, deg). speed: km/s. zhr: peak zenithal hourly rate. parent: SBDB search string of the parent comet or asteroid (null: uncertain); its orbit is fetched once (data/smallbody-orbits.json, key 'parent-' + the string with only letters and digits, lower case).",
+  "showers": [
+    { "code": "QUA", "name": "Quadrantids", "active": [[12, 28], [1, 12]], "peakSolLon": 283.15, "radiant": [230, 49], "speed": 41, "zhr": 80, "parent": "196256", "parentName": "2003 EH1" },
+    { "code": "LYR", "name": "April Lyrids", "active": [[4, 14], [4, 30]], "peakSolLon": 32.32, "radiant": [271, 34], "speed": 49, "zhr": 18, "parent": "C/1861 G1", "parentName": "Comet C/1861 G1 (Thatcher)" },
+    { "code": "ETA", "name": "eta Aquariids", "active": [[4, 19], [5, 28]], "peakSolLon": 45.5, "radiant": [338, -1], "speed": 66, "zhr": 50, "parent": "1P", "parentName": "Comet 1P/Halley" },
+    { "code": "SDA", "name": "Southern delta Aquariids", "active": [[7, 12], [8, 23]], "peakSolLon": 128, "radiant": [340, -16], "speed": 41, "zhr": 25, "parent": null, "parentName": null },
+    { "code": "PER", "name": "Perseids", "active": [[7, 17], [8, 24]], "peakSolLon": 140.0, "radiant": [48, 58], "speed": 59, "zhr": 110, "parent": "109P", "parentName": "Comet 109P/Swift-Tuttle" },
+    { "code": "ORI", "name": "Orionids", "active": [[10, 2], [11, 7]], "peakSolLon": 208, "radiant": [95, 16], "speed": 66, "zhr": 20, "parent": "1P", "parentName": "Comet 1P/Halley" },
+    { "code": "STA", "name": "Southern Taurids", "active": [[9, 20], [11, 20]], "peakSolLon": 223, "radiant": [52, 15], "speed": 27, "zhr": 7, "parent": "2P", "parentName": "Comet 2P/Encke" },
+    { "code": "NTA", "name": "Northern Taurids", "active": [[10, 20], [12, 10]], "peakSolLon": 230, "radiant": [58, 22], "speed": 29, "zhr": 5, "parent": "2P", "parentName": "Comet 2P/Encke (the Encke complex)" },
+    { "code": "LEO", "name": "Leonids", "active": [[11, 6], [11, 30]], "peakSolLon": 235.27, "radiant": [152, 22], "speed": 71, "zhr": 15, "parent": "55P", "parentName": "Comet 55P/Tempel-Tuttle" },
+    { "code": "GEM", "name": "Geminids", "active": [[12, 4], [12, 20]], "peakSolLon": 262.2, "radiant": [112, 33], "speed": 35, "zhr": 150, "parent": "3200", "parentName": "Asteroid 3200 Phaethon" },
+    { "code": "URS", "name": "Ursids", "active": [[12, 17], [12, 26]], "peakSolLon": 270.7, "radiant": [217, 76], "speed": 33, "zhr": 10, "parent": "8P", "parentName": "Comet 8P/Tuttle" }
+  ]
+}

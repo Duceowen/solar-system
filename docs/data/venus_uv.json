@@ -1,0 +1,20 @@
+{
+ "epoch": "2017-02-10T09:04:48Z",
+ "period_days": 4.067,
+ "drift_deg_per_day": 88.52,
+ "files": [
+  "vcouvi_7008/data/l3b/netcdf/r0040/uvi_20170210_090443_365_l3b_v21.nc",
+  "vcouvi_7008/data/l3b/netcdf/r0040/uvi_20170210_170446_365_l3b_v21.nc",
+  "vcouvi_7008/data/l3b/netcdf/r0040/uvi_20170210_230446_365_l3b_v21.nc",
+  "vcouvi_7008/data/l3b/netcdf/r0040/uvi_20170211_085444_365_l3b_v21.nc",
+  "vcouvi_7008/data/l3b/netcdf/r0040/uvi_20170211_165446_365_l3b_v21.nc",
+  "vcouvi_7008/data/l3b/netcdf/r0040/uvi_20170212_084944_365_l3b_v21.nc",
+  "vcouvi_7008/data/l3b/netcdf/r0040/uvi_20170212_164946_365_l3b_v21.nc",
+  "vcouvi_7008/data/l3b/netcdf/r0040/uvi_20170213_090445_365_l3b_v21.nc",
+  "vcouvi_7008/data/l3b/netcdf/r0040/uvi_20170213_170446_365_l3b_v21.nc",
+  "vcouvi_7008/data/l3b/netcdf/r0040/uvi_20170214_084443_365_l3b_v21.nc",
+  "vcouvi_7008/data/l3b/netcdf/r0040/uvi_20170214_164446_365_l3b_v21.nc",
+  "vcouvi_7008/data/l3b/netcdf/r0040/uvi_20170214_224445_365_l3b_v21.nc"
+ ],
+ "source": "ISAS/JAXA, Akatsuki UVI Level 3 map data v1.1 (Murakami et al., DARTS), CC BY 4.0, doi 10.17597/isas.darts/vco-00016"
+}

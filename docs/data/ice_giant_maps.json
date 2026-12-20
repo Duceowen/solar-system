@@ -1,0 +1,36 @@
+{
+  "about": "Base textures for Uranus and Neptune built from Hubble OPAL 2026 colour global maps. Output convention: equirectangular 2:1, top = IAU north pole, centre column = longitude 0 (IAU prime meridian of the W formula below), east (right-handed) longitude increasing to the right, rows = parametric latitude (surface point = (Re cos b, Rp sin b)). The textures represent the planet at t_obs in the app's IAU W frame: no extra longitude offset is needed.",
+  "uranus": {
+    "url": "https://archive.stsci.edu/missions/hlsp/opal/cycle34/uranus/hlsp_opal_hst_wfc3-uvis_uranus-2026a_f657n-f547m-f467m_v1_globalmap.tif",
+    "pole_url": "https://archive.stsci.edu/missions/hlsp/opal/cycle34/uranus/hlsp_opal_hst_wfc3-uvis_uranus-2026a_f547m_v1_n-pole.tif",
+    "rotation": "2026a",
+    "t_obs": "2026-10-19T07:56:31Z",
+    "t_span": ["2026-10-19T00:54:00Z", "2026-10-19T14:59:03Z"],
+    "app_W": "W = 203.81 - 501.1600928 d (IAU, System III)",
+    "lon_system": "OPAL map: 721x361 grid, 0.5 deg samples incl. both edges; column c -> east (right-handed, IAU System III) longitude c/2, 0 at the LEFT edge, increasing to the RIGHT. This was verified from the data (mosaic segment centres match the IAU sub-Earth longitudes of the 8 images of 2026a/2026b to about 1 deg, and their time order runs rightward); the README sentence 'right edge = 0 deg E, increasing to the left' does not match the data.",
+    "lon_conversion": "lon_app = lon_opal (no shift); left edge of the output = -180 = OPAL 180.",
+    "pole_map": "Azimuthal equidistant, 361x361, centre pixel (180,180) = north pole, radius 2 px/deg of colatitude (r=180 at the equator), longitude 0 to the right, east longitude counter-clockwise (verified by correlation with the global map, r=0.52 vs <0.1 for other orientations). Used above 60N (blended 57-63N) as brightness modulation of the global map's zonal colour.",
+    "lat_type": "OPAL rows = planetographic latitude (90 - row/2); converted to parametric: tan(b) = (Rp/Re) tan(planetographic), Re 25559, Rp 24973 km.",
+    "seen_lat_planetographic": [5.5, 90.0],
+    "seen_note": "Data exist down to about -15 but below about +3 they are limb-smear artefacts (emission > ~75 deg); rows south of +5.5 are the zonal-average colour of the 5.5-10.5N band, blended over 5 deg. No texture invented.",
+    "files": ["textures/uranus/uranus-2k.jpg", "textures/uranus/uranus-full.jpg"],
+    "credit": "NASA/ESA HST, OPAL program (PI: A. Simon), doi 10.17909/T9G593",
+    "license": "CC BY 4.0"
+  },
+  "neptune": {
+    "url": "https://archive.stsci.edu/missions/hlsp/opal/cycle33/neptune/hlsp_opal_hst_wfc3-uvis_neptune-2026a_f467m-f547m-f657n_v1_globalmap.tif",
+    "rotation": "2026a",
+    "t_obs": "2026-08-31T11:09:29Z",
+    "t_span": ["2026-08-31T04:06:36Z", "2026-08-31T18:12:23Z"],
+    "app_W": "W = 249.978 + 541.1397757 d - 0.48 sin N (IAU 2015)",
+    "lon_system": "OPAL map: 721x361 grid; column c -> west longitude 360 - c/2 (README: left edge 360 W decreasing to the right; confirmed), i.e. east longitude c/2. BUT the OPAL longitudes are the OLD IAU 2009 System III, W2009 = 253.18 + 536.3128492 d - 0.48 sin N (16.11 h): mosaic segment centres match it to 0.5 deg in both rotations, and do not match the IAU 2015 rate.",
+    "lon_conversion": "lon_app(east) = lon_opal(east) - dW(t_obs), dW = W2015 - W2009 = -3.202 + 4.8269265 d (d = TT days from J2000 at t_obs) = 206.070 deg (mod 360). Applied in the texture: output column at app longitude L samples OPAL east longitude L + 206.070.",
+    "lat_type": "OPAL rows = planetographic latitude; converted to parametric: tan(b) = (Rp/Re) tan(planetographic), Re 24764, Rp 24341 km.",
+    "seen_lat_planetographic": [-76.5, 37.0],
+    "seen_note": "Pixels with cos(emission) < 0.44 are limb-smeared/limb-brightened in the OPAL mosaic and are faded out (ramp 0.44-0.58) after an empirical limb-residual correction; rows north of +37 and south of -76.5 are the zonal-average colour of the nearest 5-deg seen band, blended over 5 deg. A bright cloud near +45N (app lon about -37) is partly kept, faded. No texture invented.",
+    "dark_spots": "None in the 2026 maps (see data/neptune_spots.json).",
+    "files": ["textures/neptune/neptune-2k.jpg", "textures/neptune/neptune-full.jpg"],
+    "credit": "NASA/ESA HST, OPAL program (PI: A. Simon), doi 10.17909/T9G593",
+    "license": "CC BY 4.0"
+  }
+}

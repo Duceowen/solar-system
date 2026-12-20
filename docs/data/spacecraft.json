@@ -1,0 +1,158 @@
+{
+  "about": "Spacecraft shown in the wallpaper. Positions: NASA/JPL Horizons (fetcher/fetch_spacecraft.py writes data/spacecraft-ephem.json daily, data/hubble-ephem.json hourly, data/spacecraft-paths.json weekly). Text fields (info, status) are plain text and can be edited without touching code. liveCenter/pathCenter: Horizons centre codes (@10 Sun, @199 Mercury, @399 Earth, @599 Jupiter). path.start/stop: UT date, or '+Nd' / '-Nd' from the fetch time. path.frame 'synodic': drawn in the turning Sun-Earth frame (halo orbits round L1/L2). show.marker/show.path: shown only while the camera is within km of 'near' (and at least minKm away from it). tour: safeRadius_km (camera never closer: the craft's largest radius plus a margin), showLabel (keep the light-delay label in view), openPanel (open the info panel, e.g. Webb's gallery), viewDistance_km, viewDir {from: sun|antiSun|earth|antiEarth|parentOut, elev: degrees toward ecliptic north} = direction from the craft to the camera. focus: number in the body picker (null = not in the picker). The Roadster's own focus 15 is the driver's seat (RoadsterBody); its row uses focus 48 with focusKey/focusName for the view from outside the car.",
+  "craft": [
+    {
+      "key": "voyager1", "name": "Voyager 1", "horizons": "-31", "liveCenter": "@10", "liveStep": "1 h",
+      "pathCenter": "@10", "path": { "start": "1977-09-06", "stop": "+30d", "step": "1 d", "unit": 1000 },
+      "flybys": ["599", "699"],
+      "crossings": [{ "date": "2012-08-25", "name": "Heliopause", "note": "left the heliosphere" }],
+      "tier": 1, "color": [1.0, 0.86, 0.55],
+      "info": "Launched in 1977. It flew past Jupiter in 1979 and Saturn in 1980, then kept going. In August 2012 it crossed the heliopause and became the first spacecraft in interstellar space. It is the farthest object people have ever made.",
+      "status": "",
+      "model": "voyager",
+      "tour": { "safeRadius_km": 0.02, "viewDistance_km": 50000, "viewDir": { "from": "antiSun", "elev": 12 }, "showLabel": true },
+      "show": { "marker": null, "path": { "near": "earth", "minKm": 2000000 } },
+      "focus": 36
+    },
+    {
+      "key": "voyager2", "name": "Voyager 2", "horizons": "-32", "liveCenter": "@10", "liveStep": "1 h",
+      "pathCenter": "@10", "path": { "start": "1977-08-21", "stop": "+30d", "step": "1 d", "unit": 1000 },
+      "flybys": ["599", "699", "799", "899"],
+      "crossings": [{ "date": "2018-11-05", "name": "Heliopause", "note": "left the heliosphere" }],
+      "tier": 1, "color": [1.0, 0.86, 0.55],
+      "info": "Launched in 1977, 16 days before Voyager 1. It flew past Jupiter (1979) and Saturn (1981) and is still the only spacecraft to have visited Uranus (1986) and Neptune (1989). It crossed the heliopause in November 2018.",
+      "status": "",
+      "model": "voyager",
+      "tour": { "safeRadius_km": 0.02, "viewDistance_km": 50000, "viewDir": { "from": "antiSun", "elev": 12 }, "showLabel": true },
+      "show": { "marker": null, "path": { "near": "earth", "minKm": 2000000 } },
+      "focus": 37
+    },
+    {
+      "key": "newhorizons", "name": "New Horizons", "horizons": "-98", "liveCenter": "@10", "liveStep": "1 h",
+      "pathCenter": "@10", "path": { "start": "2006-01-20", "stop": "+365d", "step": "1 d", "unit": 1000 },
+      "flybys": ["599", "999"],
+      "tier": 2, "color": [0.75, 0.9, 1.0],
+      "info": "Launched in 2006. It flew past Jupiter in 2007, took the first close-up pictures of Pluto and Charon in July 2015, and flew past the Kuiper Belt object Arrokoth on New Year's Day 2019.",
+      "status": "",
+      "model": null,
+      "tour": { "safeRadius_km": 0.01, "viewDistance_km": 20000, "viewDir": { "from": "sun", "elev": 20 } },
+      "show": { "marker": null, "path": { "near": "earth", "minKm": 2000000 } },
+      "focus": 38
+    },
+    {
+      "key": "parker", "name": "Parker Solar Probe", "horizons": "-96", "liveCenter": "@10", "liveStep": "1 h",
+      "fineStep": "10 m", "fineBelowAU": 0.25,
+      "pathCenter": "@10", "path": { "start": "2018-08-13", "stop": "+365d", "step": "6 h", "unit": 1000 },
+      "flybys": ["299"],
+      "tier": 2, "color": [1.0, 0.7, 0.5],
+      "info": "Launched in 2018 to fly through the Sun's outer atmosphere, the corona. On its closest passes it comes within about 6.1 million km of the Sun's surface, moving at about 690,000 km/h: the fastest object ever built.",
+      "status": "",
+      "model": "parker",
+      "tour": { "safeRadius_km": 0.01, "viewDistance_km": 20000, "viewDir": { "from": "sun", "elev": 20 } },
+      "show": { "marker": null, "path": { "near": "earth", "minKm": 2000000 } },
+      "focus": 39
+    },
+    {
+      "key": "europaclipper", "name": "Europa Clipper", "horizons": "-159", "liveCenter": "@10", "liveStep": "1 h",
+      "pathCenter": "@10", "path": { "start": "2024-10-15", "stop": "2030-04-12", "step": "1 d", "unit": 1000, "endAt": "599" },
+      "flybys": ["499", "399", "599"],
+      "tier": 2, "color": [0.7, 1.0, 0.8],
+      "info": "NASA's mission to Jupiter's moon Europa, which hides a salty ocean under its ice. Launched 2024-10-14; Mars flyby 2025-03-01; Earth flyby 2026-12-03; arrives at Jupiter 2030-04-11, then flies past Europa dozens of times.",
+      "status": "On its way to Jupiter.",
+      "model": null,
+      "tour": { "safeRadius_km": 0.035, "viewDistance_km": 20000, "viewDir": { "from": "sun", "elev": 20 } },
+      "show": { "marker": null, "path": { "near": "earth", "minKm": 2000000 } },
+      "focus": 40
+    },
+    {
+      "key": "juice", "name": "Juice", "horizons": "-28", "liveCenter": "@10", "liveStep": "1 h",
+      "pathCenter": "@10", "path": { "start": "2023-04-15", "stop": "2031-12-31", "step": "1 d", "unit": 1000, "endAt": "599" },
+      "flybys": ["299", "399", "599"],
+      "tier": 2, "color": [0.8, 0.85, 1.0],
+      "info": "ESA's JUpiter ICy moons Explorer, launched 2023-04-14. It will study Ganymede, Callisto and Europa, and end up orbiting Ganymede. Earth flyby 2026-09-28; next Earth flyby January 2029; Jupiter arrival July 2031.",
+      "status": "On its way to Jupiter.",
+      "model": null,
+      "tour": { "safeRadius_km": 0.03, "viewDistance_km": 20000, "viewDir": { "from": "sun", "elev": 20 } },
+      "show": { "marker": null, "path": { "near": "earth", "minKm": 2000000 } },
+      "focus": 41
+    },
+    {
+      "key": "bepicolombo", "name": "BepiColombo MPO", "horizons": "-121", "liveCenter": "@199", "liveStep": "1 h",
+      "pathCenter": "@199", "path": { "start": "-2d", "stop": "+2d", "step": "10 m", "unit": 1, "refreshDays": 1 },
+      "tier": 2, "color": [0.85, 0.9, 1.0],
+      "info": "ESA's Mercury Planetary Orbiter, launched in 2018 together with Japan's Mio. It studies Mercury's surface, inside and magnetic field from orbit.",
+      "status": "In Mercury orbit since November 2026. Its Japanese partner Mio separated on 2026-12-09 and is not in JPL Horizons yet.",
+      "model": null,
+      "tour": { "safeRadius_km": 0.02, "viewDistance_km": 300, "viewDir": { "from": "parentOut", "elev": 15 } },
+      "show": { "marker": { "near": "mercury", "km": 25000000 }, "path": { "near": "mercury", "km": 2000000 } },
+      "focus": 42
+    },
+    {
+      "key": "juno", "name": "Juno", "horizons": "-61", "liveCenter": "@599", "liveStep": "1 h",
+      "pathCenter": "@599", "path": { "start": "-30d", "stop": "+30d", "step": "1 h", "unit": 1 },
+      "tier": 2, "color": [0.85, 0.9, 1.0],
+      "info": "Orbiting Jupiter since July 2016, on long looping orbits that swing low over the cloud tops and the poles.",
+      "status": "Juno's last approved extension ran to Sept 2025. It was still working in March 2026, and NASA hasn't announced its plans since.",
+      "model": "juno",
+      "tour": { "safeRadius_km": 0.03, "viewDistance_km": 2, "viewDir": { "from": "parentOut", "elev": 15 } },
+      "show": { "marker": { "near": "jupiter", "km": 25000000 }, "path": { "near": "jupiter", "km": 25000000 } },
+      "focus": 43
+    },
+    {
+      "key": "webb", "name": "Webb", "horizons": "-170", "liveCenter": "@399", "liveStep": "1 h",
+      "pathCenter": "@399", "path": { "start": "-90d", "stop": "+90d", "step": "6 h", "unit": 1, "frame": "synodic" },
+      "tier": 1, "color": [1.0, 0.9, 0.6],
+      "info": "The James Webb Space Telescope (NASA, ESA, CSA), launched on 2021-12-25. It loops round the Sun-Earth L2 point, about 1.5 million km from Earth on the side away from the Sun, and sees the universe in infrared light.",
+      "status": "",
+      "model": "webb",
+      "tour": { "safeRadius_km": 0.03, "viewDistance_km": 300000, "viewDir": { "from": "antiSun", "elev": 20 }, "openPanel": true },
+      "show": { "marker": null, "path": { "near": "earth", "minKm": 100000, "km": 20000000 } },
+      "focus": 44
+    },
+    {
+      "key": "euclid", "name": "Euclid", "horizons": "-680", "liveCenter": "@399", "liveStep": "1 h",
+      "pathCenter": "@399", "path": { "start": "-90d", "stop": "+90d", "step": "6 h", "unit": 1, "frame": "synodic" },
+      "tier": 3, "color": [0.8, 0.85, 1.0],
+      "info": "ESA's Euclid space telescope, launched on 2023-07-01. From near the Sun-Earth L2 point it maps billions of galaxies to study dark matter and dark energy.",
+      "status": "",
+      "model": null,
+      "tour": { "safeRadius_km": 0.01, "viewDistance_km": 300000, "viewDir": { "from": "antiSun", "elev": 20 } },
+      "show": { "marker": null, "path": { "near": "earth", "minKm": 100000, "km": 20000000 } },
+      "focus": 45
+    },
+    {
+      "key": "soho", "name": "SOHO", "horizons": "-21", "liveCenter": "@399", "liveStep": "1 h",
+      "pathCenter": "@399", "path": { "start": "-90d", "stop": "+90d", "step": "6 h", "unit": 1, "frame": "synodic" },
+      "tier": 3, "color": [1.0, 0.85, 0.6],
+      "info": "The Solar and Heliospheric Observatory (ESA and NASA), launched in 1995. It watches the Sun from near the Sun-Earth L1 point, about 1.5 million km from Earth toward the Sun. People have found more than 5,000 comets in its pictures.",
+      "status": "",
+      "model": null,
+      "tour": { "safeRadius_km": 0.02, "viewDistance_km": 300000, "viewDir": { "from": "sun", "elev": 20 } },
+      "show": { "marker": null, "path": { "near": "earth", "minKm": 100000, "km": 20000000 } },
+      "focus": 46
+    },
+    {
+      "key": "hubble", "name": "Hubble", "horizons": "-48", "liveCenter": "@399", "liveStep": "1 m",
+      "liveFile": "hubble", "liveSpanMin": [-10, 180],
+      "pathCenter": null, "path": null,
+      "tier": 2, "color": [0.9, 0.95, 1.0],
+      "info": "The Hubble Space Telescope (NASA and ESA), launched in 1990. It circles the Earth a little over 500 km up, once every 95 minutes.",
+      "status": "",
+      "model": "hubble",
+      "tour": { "safeRadius_km": 0.02, "viewDistance_km": 30, "viewDir": { "from": "parentOut", "elev": 10 } },
+      "show": { "marker": { "near": "earth", "km": 100000 }, "path": null },
+      "focus": 47
+    },
+    {
+      "key": "roadster", "name": "Tesla Roadster", "horizons": "-143205", "liveCenter": "@10", "liveStep": "1 h",
+      "pathCenter": null, "path": null,
+      "tier": 2, "color": [1.0, 0.6, 0.6],
+      "info": "The car launched on the first Falcon Heavy flight on 2018-02-06, with a dummy called Starman at the wheel. It now goes round the Sun on an orbit that reaches out past Mars. Its position is estimated from 2018 observations, so it is approximate.",
+      "status": "",
+      "model": "roadster-procedural",
+      "tour": { "safeRadius_km": 0.008, "viewDistance_km": 0.014, "viewDir": { "from": "sun", "elev": 25 } },
+      "show": { "marker": null, "path": null },
+      "focus": 48, "focusKey": "roadster-outside", "focusName": "Tesla Roadster (outside)"
+    }
+  ]
+}

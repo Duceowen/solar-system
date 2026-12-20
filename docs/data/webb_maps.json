@@ -1,0 +1,97 @@
+{
+ "_about": "Webb NIRCam \"infrared filter\" maps for Uranus and Neptune, reprojected from ESA/Webb press images. Map convention: equirectangular 2048x1024, top = IAU north, left edge = lon -180, centre = lon 0 (IAU System III prime meridian), east longitude increasing to the right; rows are PARAMETRIC latitude. Longitudes below are east-positive.",
+ "credit": "NASA, ESA, CSA, STScI; reprojected and wrapped onto a globe",
+ "license": "CC BY 4.0",
+ "method": [
+  "Observation time: not given to the minute on the pages, so it was fitted: the moons visible in each image were matched to JPL Horizons astrometry seen from JWST (500@-170) at 1-minute steps; a 2-D similarity fit (rotation, scale, offset) of all moons gives the time with the smallest residual. The fitted scale agrees with the limb-fit disc size to <0.5%, and the predicted ring ellipses overlay the visible rings.",
+  "Disc centre/radius: steepest-descent limb points on 720 radial rays, robust ellipse fit.",
+  "Each disc pixel was ray-traced onto the IAU ellipsoid (IAU 2015 pole and W at emission time, light time from Horizons delta). Pixels with emission angle > 65 deg, or with the ring plane in front of the planet (Neptune: 1.57-2.68 Re), were masked; Uranus rings never cross the disc at this geometry; no moons were on the disc.",
+  "Light limb-darkening correction: I ~ mu^q fitted per colour channel (q listed), divided out.",
+  "Zonal profile: per 1 deg parametric-latitude bin, sigma-clipped median (one-off clouds removed before the median); bins need >=12 pixels and median mu > 0.62. Smoothed and wrapped around the whole planet. Latitudes Webb could not see get the value of the nearest seen band, smoothly blended.",
+  "One-off features: log residual (image / profile) kept only where it exceeds ~2.5-4.5x the robust noise, only at longitudes/latitudes Webb actually saw, faded out toward the limb (Neptune from emission 65 deg, Uranus from 57 deg because of the bright limb halo in that image)."
+ ],
+ "neptune": {
+  "obs_time_utc": "2022-07-12T06:46Z",
+  "obs_time_method": "fitted: positions of 5 moons in the image matched to JPL Horizons astrometry seen from JWST (500@-170), 1-min steps; rms 2.7 px",
+  "observer": "JWST",
+  "filters": "NIRCam F140M (blue), F210M (green, methane), F300M (orange), F460M (red, CO) per ESA/Webb page weic2214a; wavelengths 1.4, 2.1, 3.0, 4.6 um",
+  "sub_observer_lon_east_deg": 95.26,
+  "sub_observer_lat_planetocentric_deg": -21.55,
+  "horizons_ObsSub_LON_deg": 264.744968,
+  "horizons_ObsSub_LAT_deg": -22.235422,
+  "north_pole_position_angle_deg": 318.9946,
+  "my_pole_PA_deg": 319.0,
+  "angular_diameter_arcsec": 2.316777,
+  "image_rotation_deg": -25.05,
+  "image_flipped": false,
+  "disc_centre_px": [
+   586.48,
+   654.31
+  ],
+  "disc_radius_px": 38.58,
+  "seen_parametric_lat_range_deg": [
+   -68.5,
+   12.5
+  ],
+  "seen_longitudes_east": {
+   "-60": "23..170 (contiguous span 147 deg)",
+   "-30": "23..165 (contiguous span 143 deg)",
+   "0": "35..157 (contiguous span 123 deg)",
+   "30": "none",
+   "60": "none"
+  },
+  "emission_angle_max_deg": 65.0,
+  "limb_exponent_q": [
+   -0.117,
+   -0.154,
+   -0.142
+  ],
+  "rotation_model": "IAU 2015 (W=58.2842 deg at emission time)",
+  "source_page": "https://esawebb.org/images/weic2214a/",
+  "source_file": "https://esawebb.org/media/archives/images/original/weic2214a.tif",
+  "notes": "Date 12 July 2022 from the ESA/Webb page; time of day fitted from Triton, Proteus, Larissa, Despina, Galatea. Neptune System III longitudes are nominal: the IAU rotation period is uncertain enough that absolute cloud longitudes do not carry over decades; the clouds themselves were transient (2022). The bright band near -30 deg is in the zonal profile because bright clouds covered most of the longitudes seen at that latitude.",
+  "texture": "textures/neptune/webb-2k.jpg"
+ },
+ "uranus": {
+  "obs_time_utc": "2023-09-04T22:13Z",
+  "obs_time_method": "fitted: positions of 8 moons in the image matched to JPL Horizons astrometry seen from JWST (500@-170), 1-min steps; rms 1.5 px",
+  "observer": "JWST",
+  "filters": "NIRCam, colour-coded 1.4 um (blue), 2.1 um methane (cyan), 3.0 um (yellow), 4.6 um CO (orange) per ESA/Webb page weic2332a",
+  "sub_observer_lon_east_deg": -4.17,
+  "sub_observer_lat_planetocentric_deg": 64.11,
+  "horizons_ObsSub_LON_deg": 355.833067,
+  "horizons_ObsSub_LAT_deg": 65.135419,
+  "north_pole_position_angle_deg": 272.5464,
+  "my_pole_PA_deg": 272.54,
+  "angular_diameter_arcsec": 3.655566,
+  "image_rotation_deg": 13.85,
+  "image_flipped": false,
+  "disc_centre_px": [
+   277.06,
+   211.85
+  ],
+  "disc_radius_px": 61.2,
+  "seen_parametric_lat_range_deg": [
+   16.5,
+   88.5
+  ],
+  "seen_longitudes_east": {
+   "-60": "none",
+   "-30": "none",
+   "0": "-19..3 (contiguous span 7 deg)",
+   "30": "-97..91 (contiguous span 186 deg)",
+   "60": "all"
+  },
+  "emission_angle_max_deg": 65.0,
+  "limb_exponent_q": [
+   -0.16,
+   -0.109,
+   -0.025
+  ],
+  "rotation_model": "IAU 2015 (W=194.5519 deg at emission time)",
+  "source_page": "https://esawebb.org/images/weic2332a/",
+  "source_file": "https://esawebb.org/media/archives/images/original/weic2332a.tif",
+  "notes": "The ESA/Webb page gives no observation date; the time (2023-09-04) was found by fitting the positions of 8 inner moons (Puck, Rosalind, Belinda, Cressida, Bianca, Portia, Juliet, Perdita), which agree to 1.5 px rms. The southern hemisphere was not visible (sub-observer latitude +64), so everything south of about +16 deg uses the nearest seen band.",
+  "texture": "textures/uranus/webb-2k.jpg"
+ }
+}

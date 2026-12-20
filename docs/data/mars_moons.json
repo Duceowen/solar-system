@@ -1,0 +1,61 @@
+{
+  "_comment": "Mars's moons, as data (like saturn_moons.json). circ: the circular-orbit fit [a km, pole RA, pole Dec, phase deg, rate deg/day] used by circState(). shape: Ernst et al. 2023 SPC models from JHU APL SBMT (Phobos v004, Deimos v002), binary meshes in textures/marsmoons (layout in saturn-src/40-marsmoons.js); lo is drawn whenever the moon is in view, hi only within near_km of its centre. map: 1K map, always; mapHi: full map, only within mapNear_km. Both maps: equirectangular, planetocentric, positive east, left edge 180 W. tour: for the tour job; viewDir is the camera's direction from the moon's centre in the moon's own body-fixed frame (lat, lon in degrees, positive east, lon 0 faces Mars).",
+  "moons": {
+    "phobos": {
+      "name": "Phobos",
+      "parent": "mars",
+      "circ": [9375, -42.33, 53.524, 112.8376, 1128.8449298],
+      "R_km": 11.08,
+      "axes_km": [13, 9.1, 11.4],
+      "home_km": 60,
+      "zoom_km": [4, 60000],
+      "tint": [0.6, 0.55, 0.5],
+      "map": "textures/marsmoons/phobos-1k.jpg",
+      "mapHi": "textures/marsmoons/phobos-8k.jpg",
+      "mapNear_km": 80,
+      "mapLabel": "Viking",
+      "mapCredit": "Phobos Viking global mosaic, 5 m/px (P. Stooke, USGS Astrogeology / NASA PDS, public domain)",
+      "shape": {
+        "lo": "textures/marsmoons/phobos-49k.bin",
+        "hi": "textures/marsmoons/phobos-197k.bin",
+        "near_km": 40,
+        "credit": "Ernst, Daly, Gaskell et al. 2023 (JHU APL SBMT, phobos_g_296m / 148m v004)"
+      },
+      "info": null,
+      "tour": {
+        "id": "phobos",
+        "safeRadius_km": 15.4,
+        "viewDistance_km": 45,
+        "viewDir": { "lat": 1, "lon": -49, "note": "over Stickney crater" }
+      }
+    },
+    "deimos": {
+      "name": "Deimos",
+      "parent": "mars",
+      "circ": [23458, -45.93, 54.497, 265.5207, 285.1619695],
+      "R_km": 6.27,
+      "axes_km": [7.8, 5.1, 6],
+      "home_km": 35,
+      "zoom_km": [3, 80000],
+      "tint": [0.6, 0.55, 0.5],
+      "map": "textures/marsmoons/deimos-1k.jpg",
+      "mapHi": "textures/marsmoons/deimos-full.jpg",
+      "mapNear_km": 60,
+      "mapLabel": "Viking",
+      "mapCredit": "Deimos Viking map (NASA/JPL/USGS), unmapped parts filled with its average grey",
+      "shape": {
+        "lo": "textures/marsmoons/deimos-49k.bin",
+        "hi": "textures/marsmoons/deimos-197k.bin",
+        "near_km": 25,
+        "credit": "Ernst, Daly, Gaskell et al. 2023 (JHU APL SBMT, deimos_g_167m / 083m v002)"
+      },
+      "info": "Only part of Deimos has been photographed up close",
+      "tour": {
+        "id": "deimos",
+        "safeRadius_km": 10,
+        "viewDistance_km": 30,
+        "viewDir": { "lat": 10, "lon": 0, "note": "from the Mars side, looking at the sub-Mars hemisphere" }
+      }
+    }
+  }
+}

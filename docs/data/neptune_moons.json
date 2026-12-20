@@ -1,0 +1,1030 @@
+{
+ "about": "Neptune's moons. Inner moons and Triton: JPL NEP098 'mean equatorial' elements, epoch 2000-01-01.5 TDB, frame pole RA 299.3337, Dec 42.9504 (Neptune's IAU pole at J2000.0, checked against Horizons orbit normals); Triton's i = 157.3: it orbits backwards (retrograde), about 23 deg from Neptune's equator. Nereid: JPL NEP105 mean ecliptic elements, table epoch 2020-01-01.0 TDB. 'outer': named irregulars, JPL NEP104 mean ecliptic elements, table epoch 2020-01-01.0 TDB. Triton's tabulated node period (299.4 yr) does not match Horizons over the fit span (its orbit pole was 7 deg off by 2027 without the fit); fit.dN0/dNn correct it. planet_spin: Neptune's IAU/NAIF rotation (pck00011). Orbits: JPL SSD mean elements (https://ssd.jpl.nasa.gov/sats/elem/sep.html), evaluated by saturn-src/10-ephem.js (saturnMoonState). Frames: 'laplace' = pole (ra, dec) w.r.t. ICRF, x toward the plane's ascending node on the ICRF equator, node measured from there; 'ecliptic' = mean ecliptic and equinox J2000. 10-ephem.js treats M, w and node as values at J2000.0 TDB, so elements whose table epoch is not J2000.0 were carried to J2000.0 with dM, dw, dnode (table values kept in M_epoch, w_epoch, node_epoch; epoch/epoch_jd_tdb = table epoch). 'fit': corrections fitted to JPL Horizons (planet-centred ICRF geometric vectors, span in fit.span), u = t - t0 (t = days TDB from J2000.0): mean longitude += dL0 + dn*u + dn2*u^2 + amp*sin(2*pi*u/per + ph) deg; node += dN0 + dNn*u deg; i += di deg; eccentricity vector (e cos w, e sin w) += (dk, dh) with the mean longitude kept. el.apse_fit (some inner moons, whose table apse rates are too coarse): an apsidal correction already applied to el.e, w, dw, M, dM (rate, offset of w at fit.t0, e), mean longitude unchanged; el.apse_fit.table keeps the earlier values. max_err_deg_before/max_err_deg: largest angle (seen from the planet) between this model and Horizons over the span, without/with the fit. Mean-anomaly rate dM = n - dw - dnode (prograde) or n - dw + dnode (retrograde), n = 360/P; apse advances, node regresses (prograde) or advances (retrograde). Angles in degrees, distances in km, P in days, P_w/P_node in years, dw/dnode/n/dM in degrees per day. Sizes: semi-axes in km (NASA NSSDC satellite fact sheets). spin 'locked' = pole along the orbit normal, longitude 0 facing the planet.",
+ "gm_km3s2": 6835099.97,
+ "planet_spin": {
+  "type": "iau_nut",
+  "ra0": 299.36,
+  "dec0": 43.46,
+  "w0": 249.978,
+  "wd": 541.1397757,
+  "nut": {
+   "angles": [
+    [
+     357.85,
+     52.316
+    ],
+    [
+     323.92,
+     62606.6
+    ],
+    [
+     220.51,
+     55064.2
+    ],
+    [
+     354.27,
+     46564.5
+    ],
+    [
+     75.31,
+     26109.4
+    ],
+    [
+     35.36,
+     14325.4
+    ],
+    [
+     142.61,
+     2824.6
+    ],
+    [
+     177.85,
+     52.316
+    ],
+    [
+     647.84,
+     125213.2
+    ],
+    [
+     355.7,
+     104.632
+    ],
+    [
+     533.55,
+     156.948
+    ],
+    [
+     711.4,
+     209.264
+    ],
+    [
+     889.25,
+     261.58
+    ],
+    [
+     1067.1,
+     313.896
+    ],
+    [
+     1244.95,
+     366.212
+    ],
+    [
+     1422.8,
+     418.528
+    ],
+    [
+     1600.65,
+     470.844
+    ]
+   ],
+   "ra": [
+    0.7,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "dec": [
+    -0.51,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pm": [
+    -0.48,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "formula": "RA=ra0+sum ra_k sin A_k; Dec=dec0+sum dec_k cos A_k; W=w0+wd*d+sum pm_k sin A_k; A_k=a0+a1*T (d = days TDB from J2000.0, T = Julian centuries TDB from J2000.0; coefficient k pairs with angles[k], missing coefficients are 0)",
+  "source": "NAIF pck00011.tpc BODY899_POLE_RA/_POLE_DEC/_PM/_NUT_PREC_* and BODY8_NUT_PREC_ANGLES (angles: N, N1..N7, 2N1, 2N7, 3N7..9N7)"
+ },
+ "moons": [
+  {
+   "name": "Naiad",
+   "id": 803,
+   "axes": [
+    48,
+    30,
+    26
+   ],
+   "a_km": 48300,
+   "e": 0.001,
+   "i_deg": 4.7,
+   "P_days": 0.2951,
+   "tilt_deg": 0,
+   "tier": 3,
+   "texture": null,
+   "visit": false,
+   "spin": {
+    "type": "locked"
+   },
+   "el": {
+    "frame": "laplace",
+    "ephem": "NEP098",
+    "epoch": "2000-01-01.5 TDB",
+    "epoch_jd_tdb": 2451545,
+    "a": 48300,
+    "e": 0.000153,
+    "w": 64.619655,
+    "M": 85.980345,
+    "i": 4.7,
+    "node": 38.7,
+    "P": 0.2951,
+    "n": 1219.925449,
+    "P_w": 0.3,
+    "P_node": 0.6,
+    "dw": 3.411744849362,
+    "dnode": -1.642710472279,
+    "ref": 53,
+    "dM": 1218.156414623197,
+    "ra": 299.3337,
+    "dec": 42.9504,
+    "tilt": 0,
+    "pole_note": "planet's mean equator (JPL 'mean equatorial' elements); pole set to match Horizons (see about)",
+    "apse_fit": {
+     "dw": 0.126323905,
+     "w_at_t0": 131.0869,
+     "e": -0.000847,
+     "table": {
+      "e": 0.001,
+      "w": 144.5,
+      "M": 6.1,
+      "dw": 3.285420944559,
+      "dM": 1218.282738528
+     }
+    },
+    "apse_note": "e, w, dw, M, dM here include apse_fit, an apsidal correction fitted to Horizons (rate dw, offset of w at fit.t0, e); the mean longitude is unchanged; apse_fit.table keeps the values before it"
+   },
+   "fit": {
+    "t0": 10219.500801,
+    "t0_utc": "2027-12-25T00:00:00Z",
+    "dL0": 1111.93,
+    "dn": 3.0035,
+    "dN0": 0.534474,
+    "dNn": -0.07048106,
+    "di": 0.029948,
+    "span": "2026-12-19..2028-12-31",
+    "max_err_deg_before": 179.9,
+    "max_err_deg": 0.332
+   }
+  },
+  {
+   "name": "Thalassa",
+   "id": 804,
+   "axes": [
+    54,
+    50,
+    26
+   ],
+   "a_km": 50100,
+   "e": 0.001,
+   "i_deg": 0.2,
+   "P_days": 0.3118,
+   "tilt_deg": 0,
+   "tier": 3,
+   "texture": null,
+   "visit": false,
+   "spin": {
+    "type": "locked"
+   },
+   "el": {
+    "frame": "laplace",
+    "ephem": "NEP098",
+    "epoch": "2000-01-01.5 TDB",
+    "epoch_jd_tdb": 2451545,
+    "a": 50100,
+    "e": 0.001,
+    "w": 223.6,
+    "M": 3,
+    "i": 0.2,
+    "node": 124.7,
+    "P": 0.3118,
+    "n": 1154.586273252,
+    "P_w": 0.3,
+    "P_node": 0.7,
+    "dw": 3.285420944559,
+    "dnode": -1.408037547668,
+    "ref": 53,
+    "dM": 1152.708889855,
+    "ra": 299.3337,
+    "dec": 42.9504,
+    "tilt": 0,
+    "pole_note": "planet's mean equator (JPL 'mean equatorial' elements); pole set to match Horizons (see about)"
+   },
+   "fit": {
+    "t0": 10219.500801,
+    "t0_utc": "2027-12-25T00:00:00Z",
+    "dL0": 334.633,
+    "dn": 1.271081,
+    "dk": -2.15503e-05,
+    "dh": 2.56072e-05,
+    "dN0": 68.2447,
+    "dNn": -0.0987703,
+    "di": -0.0428839,
+    "span": "2026-12-19..2028-12-31",
+    "max_err_deg_before": 179.98,
+    "max_err_deg": 0.278
+   }
+  },
+  {
+   "name": "Despina",
+   "id": 805,
+   "axes": [
+    90,
+    74,
+    64
+   ],
+   "a_km": 52600,
+   "e": 0.001,
+   "i_deg": 0,
+   "P_days": 0.3347,
+   "tilt_deg": 0,
+   "tier": 2,
+   "texture": null,
+   "visit": false,
+   "spin": {
+    "type": "locked"
+   },
+   "el": {
+    "frame": "laplace",
+    "ephem": "NEP098",
+    "epoch": "2000-01-01.5 TDB",
+    "epoch_jd_tdb": 2451545,
+    "a": 52600,
+    "e": 0.001,
+    "w": 182.1,
+    "M": 354.1,
+    "i": 0,
+    "node": 0,
+    "P": 0.3347,
+    "n": 1075.590080669,
+    "P_w": 0.8,
+    "P_node": 299.4,
+    "dw": 1.232032854209,
+    "dnode": -0.003292004954,
+    "ref": 53,
+    "dM": 1074.36133982,
+    "ra": 299.3337,
+    "dec": 42.9504,
+    "tilt": 0,
+    "pole_note": "planet's mean equator (JPL 'mean equatorial' elements); pole set to match Horizons (see about)"
+   },
+   "fit": {
+    "t0": 10219.500801,
+    "t0_utc": "2027-12-25T00:00:00Z",
+    "dL0": -32.3897,
+    "dn": 0.1429973,
+    "dk": 0.000122221,
+    "dh": 2.23818e-05,
+    "di": -0.0918406,
+    "span": "2026-12-19..2028-12-31",
+    "max_err_deg_before": 85.52,
+    "max_err_deg": 0.185
+   }
+  },
+  {
+   "name": "Galatea",
+   "id": 806,
+   "axes": [
+    102,
+    92,
+    72
+   ],
+   "a_km": 62000,
+   "e": 0.001,
+   "i_deg": 0,
+   "P_days": 0.4292,
+   "tilt_deg": 0,
+   "tier": 2,
+   "texture": null,
+   "visit": false,
+   "spin": {
+    "type": "locked"
+   },
+   "el": {
+    "frame": "laplace",
+    "ephem": "NEP098",
+    "epoch": "2000-01-01.5 TDB",
+    "epoch_jd_tdb": 2451545,
+    "a": 62000,
+    "e": 0.001,
+    "w": 113.9,
+    "M": 12,
+    "i": 0,
+    "node": 0,
+    "P": 0.4292,
+    "n": 838.769804287,
+    "P_w": 1.4,
+    "P_node": 299.4,
+    "dw": 0.704018773834,
+    "dnode": -0.003292004954,
+    "ref": 53,
+    "dM": 838.069077518,
+    "ra": 299.3337,
+    "dec": 42.9504,
+    "tilt": 0,
+    "pole_note": "planet's mean equator (JPL 'mean equatorial' elements); pole set to match Horizons (see about)"
+   },
+   "fit": {
+    "t0": 10219.500801,
+    "t0_utc": "2027-12-25T00:00:00Z",
+    "dL0": 428.891,
+    "dn": 0.8915107,
+    "dk": -3.02414e-05,
+    "dh": 0.000210663,
+    "di": -0.0859897,
+    "span": "2026-12-19..2028-12-31",
+    "max_err_deg_before": 179.95,
+    "max_err_deg": 0.179
+   }
+  },
+  {
+   "name": "Larissa",
+   "id": 807,
+   "axes": [
+    108,
+    102,
+    84
+   ],
+   "a_km": 73600,
+   "e": 0.001,
+   "i_deg": 0.2,
+   "P_days": 0.5549,
+   "tilt_deg": 0,
+   "tier": 2,
+   "texture": null,
+   "visit": false,
+   "spin": {
+    "type": "locked"
+   },
+   "el": {
+    "frame": "laplace",
+    "ephem": "NEP098",
+    "epoch": "2000-01-01.5 TDB",
+    "epoch_jd_tdb": 2451545,
+    "a": 73600,
+    "e": 0.001,
+    "w": 222,
+    "M": 215.1,
+    "i": 0.2,
+    "node": 317.4,
+    "P": 0.5549,
+    "n": 648.765543341,
+    "P_w": 1.3,
+    "P_node": 2.5,
+    "dw": 0.758174064129,
+    "dnode": -0.394250513347,
+    "ref": 53,
+    "dM": 648.40161979,
+    "ra": 299.3337,
+    "dec": 42.9504,
+    "tilt": 0,
+    "pole_note": "planet's mean equator (JPL 'mean equatorial' elements); pole set to match Horizons (see about)"
+   },
+   "fit": {
+    "t0": 10219.500801,
+    "t0_utc": "2027-12-25T00:00:00Z",
+    "dL0": 37.8155,
+    "dn": 0.3700829,
+    "dk": -4.34158e-06,
+    "dh": 0.000158804,
+    "dN0": -1.34742,
+    "dNn": -0.08152178,
+    "di": 0.00139041,
+    "span": "2026-12-19..2028-12-31",
+    "max_err_deg_before": 144.01,
+    "max_err_deg": 0.243
+   }
+  },
+  {
+   "name": "Hippocamp",
+   "id": 814,
+   "axes": [
+    17,
+    17,
+    17
+   ],
+   "a_km": 105300,
+   "e": 0.001,
+   "i_deg": 0.3,
+   "P_days": 0.9507,
+   "tilt_deg": 0,
+   "tier": 3,
+   "texture": null,
+   "visit": false,
+   "spin": {
+    "type": "locked"
+   },
+   "el": {
+    "frame": "laplace",
+    "ephem": "NEP098",
+    "epoch": "2000-01-01.5 TDB",
+    "epoch_jd_tdb": 2451545,
+    "a": 105300,
+    "e": 0.001,
+    "w": 323.3,
+    "M": 322.3,
+    "i": 0.3,
+    "node": 4,
+    "P": 0.9507,
+    "n": 378.668349637,
+    "P_w": 4.4,
+    "P_node": 8.9,
+    "dw": 0.224005973493,
+    "dnode": -0.110744526221,
+    "ref": 53,
+    "dM": 378.55508819,
+    "ra": 299.3337,
+    "dec": 42.9504,
+    "tilt": 0,
+    "pole_note": "planet's mean equator (JPL 'mean equatorial' elements); pole set to match Horizons (see about)"
+   },
+   "fit": {
+    "t0": 10219.500801,
+    "t0_utc": "2027-12-25T00:00:00Z",
+    "dL0": 176.435,
+    "dn": 0.1327878,
+    "dk": 0.00039362,
+    "dh": -0.000301683,
+    "dN0": 75.7189,
+    "dNn": 0.1050924,
+    "di": 0.0587152,
+    "span": "2026-12-19..2028-12-31",
+    "max_err_deg_before": 179.96,
+    "max_err_deg": 0.123
+   }
+  },
+  {
+   "name": "Proteus",
+   "id": 808,
+   "axes": [
+    220,
+    208,
+    202
+   ],
+   "a_km": 117700,
+   "e": 0.001,
+   "i_deg": 0.6,
+   "P_days": 1.1229,
+   "tilt_deg": 0,
+   "tier": 1,
+   "texture": null,
+   "visit": true,
+   "spin": {
+    "type": "locked"
+   },
+   "el": {
+    "frame": "laplace",
+    "ephem": "NEP098",
+    "epoch": "2000-01-01.5 TDB",
+    "epoch_jd_tdb": 2451545,
+    "a": 117700,
+    "e": 0.001,
+    "w": 357.2,
+    "M": 297.4,
+    "i": 0.6,
+    "node": 355.5,
+    "P": 1.1229,
+    "n": 320.598450441,
+    "P_w": 6.5,
+    "P_node": 13.1,
+    "dw": 0.151634812826,
+    "dnode": -0.075238647585,
+    "ref": 53,
+    "dM": 320.522054276,
+    "ra": 299.3337,
+    "dec": 42.9504,
+    "tilt": 0,
+    "pole_note": "planet's mean equator (JPL 'mean equatorial' elements); pole set to match Horizons (see about)"
+   },
+   "fit": {
+    "t0": 10219.500801,
+    "t0_utc": "2027-12-25T00:00:00Z",
+    "dL0": -185.501,
+    "dn": 0.08751399,
+    "dk": 0.000482965,
+    "dh": -0.000397804,
+    "dN0": 78.0672,
+    "dNn": 0.07967281,
+    "di": -0.0495073,
+    "span": "2026-12-19..2028-12-31",
+    "max_err_deg_before": 169.61,
+    "max_err_deg": 0.091
+   }
+  },
+  {
+   "name": "Triton",
+   "id": 801,
+   "axes": [
+    1353.4,
+    1353.4,
+    1353.4
+   ],
+   "a_km": 354800,
+   "e": 0,
+   "i_deg": 157.3,
+   "P_days": 5.8792,
+   "tilt_deg": 0,
+   "tier": 1,
+   "texture": "triton",
+   "visit": true,
+   "retrograde": true,
+   "spin": {
+    "type": "iau_nut",
+    "ra0": 299.36,
+    "dec0": 41.17,
+    "w0": 296.53,
+    "wd": -61.2572637,
+    "nut": {
+     "angles": [
+      [
+       357.85,
+       52.316
+      ],
+      [
+       323.92,
+       62606.6
+      ],
+      [
+       220.51,
+       55064.2
+      ],
+      [
+       354.27,
+       46564.5
+      ],
+      [
+       75.31,
+       26109.4
+      ],
+      [
+       35.36,
+       14325.4
+      ],
+      [
+       142.61,
+       2824.6
+      ],
+      [
+       177.85,
+       52.316
+      ],
+      [
+       647.84,
+       125213.2
+      ],
+      [
+       355.7,
+       104.632
+      ],
+      [
+       533.55,
+       156.948
+      ],
+      [
+       711.4,
+       209.264
+      ],
+      [
+       889.25,
+       261.58
+      ],
+      [
+       1067.1,
+       313.896
+      ],
+      [
+       1244.95,
+       366.212
+      ],
+      [
+       1422.8,
+       418.528
+      ],
+      [
+       1600.65,
+       470.844
+      ]
+     ],
+     "ra": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -32.35,
+      0,
+      -6.28,
+      -2.08,
+      -0.74,
+      -0.28,
+      -0.11,
+      -0.07,
+      -0.02,
+      -0.01
+     ],
+     "dec": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      22.55,
+      0,
+      2.1,
+      0.55,
+      0.16,
+      0.05,
+      0.02,
+      0.01,
+      0,
+      0
+     ],
+     "pm": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      22.25,
+      0,
+      6.73,
+      2.05,
+      0.74,
+      0.28,
+      0.11,
+      0.05,
+      0.02,
+      0.01
+     ]
+    },
+    "formula": "RA=ra0+sum ra_k sin A_k; Dec=dec0+sum dec_k cos A_k; W=w0+wd*d+sum pm_k sin A_k; A_k=a0+a1*T (d = days TDB from J2000.0, T = Julian centuries TDB from J2000.0; coefficient k pairs with angles[k], missing coefficients are 0)",
+    "source": "NAIF pck00011.tpc BODY801_POLE_RA/_POLE_DEC/_PM/_NUT_PREC_* and BODY8_NUT_PREC_ANGLES (angles: N, N1..N7, 2N1, 2N7, 3N7..9N7)",
+    "note": "Triton is tidally locked; wd < 0: its spin is retrograde, like its orbit"
+   },
+   "el": {
+    "frame": "laplace",
+    "ephem": "NEP098",
+    "epoch": "2000-01-01.5 TDB",
+    "epoch_jd_tdb": 2451545,
+    "a": 354800,
+    "e": 0,
+    "w": 0,
+    "M": 63,
+    "i": 157.3,
+    "node": 177.7,
+    "P": 5.8792,
+    "n": 61.232820792,
+    "P_w": 675.2,
+    "P_node": 299.4,
+    "dw": 0.001459754567,
+    "dnode": 0.003292004954,
+    "ref": 53,
+    "dM": 61.234653042,
+    "ra": 299.3337,
+    "dec": 42.9504,
+    "tilt": 0,
+    "pole_note": "planet's mean equator (JPL 'mean equatorial' elements); pole set to match Horizons (see about)"
+   },
+   "fit": {
+    "t0": 10219.500801,
+    "t0_utc": "2027-12-25T00:00:00Z",
+    "dL0": -133.292,
+    "dn": 0.02261313,
+    "dk": -2.96002e-05,
+    "dh": 0.00012302,
+    "dN0": -18.4912,
+    "dNn": -0.001828926,
+    "di": 0.0164791,
+    "span": "2026-12-19..2028-12-31",
+    "max_err_deg_before": 125.29,
+    "max_err_deg": 0.001
+   }
+  },
+  {
+   "name": "Nereid",
+   "id": 802,
+   "axes": [
+    170,
+    170,
+    170
+   ],
+   "a_km": 5513900,
+   "e": 0.751,
+   "i_deg": 5.1,
+   "P_days": 360.133,
+   "tilt_deg": 0,
+   "tier": 1,
+   "texture": null,
+   "visit": true,
+   "spin": {
+    "type": "iau",
+    "ra": 262.94,
+    "dec": 62.46,
+    "w0": 0,
+    "wd": 745.213041,
+    "note": "rotation period 11.594 h (Kepler K2 light curve, Kiss et al. 2016); pole unknown, assumed along the orbit normal"
+   },
+   "el": {
+    "frame": "ecliptic",
+    "ephem": "NEP105",
+    "epoch": "2020-01-01.0 TDB",
+    "epoch_jd_tdb": 2458849.5,
+    "a": 5513900,
+    "e": 0.751,
+    "w": 295.898984,
+    "M": 216.835651,
+    "i": 5.1,
+    "node": 320.263765,
+    "P": 360.133039,
+    "n": 0.999630584,
+    "P_w": 7990.433,
+    "P_node": 9426.334,
+    "dw": 0.000123350798,
+    "dnode": -0.000104560934,
+    "ref": 44,
+    "dM": 0.999611794,
+    "M_epoch": 318.5,
+    "w_epoch": 296.8,
+    "node_epoch": 319.5,
+    "angles_at": "M, w, node propagated to J2000.0 TDB with dM, dw, dnode (10-ephem.js ignores epoch)"
+   },
+   "fit": {
+    "t0": 10219.500801,
+    "t0_utc": "2027-12-25T00:00:00Z",
+    "dL0": 0.102211,
+    "dn": 0.0001657678,
+    "dk": -0.00732765,
+    "dh": 0.00172789,
+    "dN0": 0.119526,
+    "dNn": -8.65506e-05,
+    "di": -0.0571562,
+    "span": "2026-12-19..2028-12-31",
+    "max_err_deg_before": 6.23,
+    "max_err_deg": 0.094
+   }
+  }
+ ],
+ "outer": [
+  {
+   "name": "Halimede",
+   "id": 809,
+   "tier": 3,
+   "axes": [
+    30,
+    30,
+    30
+   ],
+   "el": {
+    "frame": "ecliptic",
+    "ephem": "NEP104",
+    "epoch": "2020-01-01.0 TDB",
+    "epoch_jd_tdb": 2458849.5,
+    "a": 16590500,
+    "e": 0.521,
+    "w": 156.565522,
+    "M": 176.259699,
+    "i": 119.6,
+    "node": 197.103664,
+    "P": 1879,
+    "n": 0.191591272,
+    "P_w": 5395,
+    "P_node": 5156,
+    "dw": 0.000182692546,
+    "dnode": 0.000191161032,
+    "ref": 43,
+    "dM": 0.19159974,
+    "M_epoch": 135.8,
+    "w_epoch": 157.9,
+    "node_epoch": 198.5,
+    "angles_at": "M, w, node propagated to J2000.0 TDB with dM, dw, dnode (10-ephem.js ignores epoch)"
+   },
+   "fit": {
+    "t0": 10219.500801,
+    "t0_utc": "2027-12-25T00:00:00Z",
+    "dL0": 53.4342,
+    "dn": -0.0008930886,
+    "dk": 0.252307,
+    "dh": -0.0883912,
+    "dN0": 19.1111,
+    "dNn": -2.864238e-05,
+    "di": -6.76061,
+    "span": "2026-12-19..2028-12-31",
+    "max_err_deg_before": 115.42,
+    "max_err_deg": 0.037
+   }
+  },
+  {
+   "name": "Sao",
+   "id": 811,
+   "tier": 3,
+   "axes": [
+    20,
+    20,
+    20
+   ],
+   "el": {
+    "frame": "ecliptic",
+    "ephem": "NEP104",
+    "epoch": "2020-01-01.0 TDB",
+    "epoch_jd_tdb": 2458849.5,
+    "a": 22239900,
+    "e": 0.296,
+    "w": 93.5,
+    "M": 356.020274,
+    "i": 50.2,
+    "node": 43.416414,
+    "P": 2919,
+    "n": 0.123329908,
+    "P_w": 0,
+    "P_node": 4454,
+    "dw": 0,
+    "dnode": -0.00022129014,
+    "ref": 43,
+    "dM": 0.123551198,
+    "M_epoch": 178.5,
+    "w_epoch": 93.5,
+    "node_epoch": 41.8,
+    "angles_at": "M, w, node propagated to J2000.0 TDB with dM, dw, dnode (10-ephem.js ignores epoch)"
+   },
+   "fit": {
+    "t0": 10219.500801,
+    "t0_utc": "2027-12-25T00:00:00Z",
+    "dL0": -10.7254,
+    "dn": 0.0007910596,
+    "dk": 0.0796587,
+    "dh": -0.171735,
+    "dN0": 18.4511,
+    "dNn": 5.138848e-05,
+    "di": 2.87955,
+    "span": "2026-12-19..2028-12-31",
+    "max_err_deg_before": 13.9,
+    "max_err_deg": 0.004
+   }
+  },
+  {
+   "name": "Laomedeia",
+   "id": 812,
+   "tier": 3,
+   "axes": [
+    20,
+    20,
+    20
+   ],
+   "el": {
+    "frame": "ecliptic",
+    "ephem": "NEP104",
+    "epoch": "2020-01-01.0 TDB",
+    "epoch_jd_tdb": 2458849.5,
+    "a": 23499900,
+    "e": 0.419,
+    "w": 143.007314,
+    "M": 138.953203,
+    "i": 36.9,
+    "node": 59.882659,
+    "P": 3168,
+    "n": 0.113636364,
+    "P_w": 2255,
+    "P_node": 3154,
+    "dw": 0.000437084826,
+    "dnode": -0.000312500407,
+    "ref": 43,
+    "dM": 0.11351178,
+    "M_epoch": 248.1,
+    "w_epoch": 146.2,
+    "node_epoch": 57.6,
+    "angles_at": "M, w, node propagated to J2000.0 TDB with dM, dw, dnode (10-ephem.js ignores epoch)"
+   },
+   "fit": {
+    "t0": 10219.500801,
+    "t0_utc": "2027-12-25T00:00:00Z",
+    "dL0": 5.16095,
+    "dn": -0.001575801,
+    "dk": 0.0384147,
+    "dh": 0.0352439,
+    "dN0": -8.69963,
+    "dNn": 0.001077304,
+    "di": 2.85743,
+    "span": "2026-12-19..2028-12-31",
+    "max_err_deg_before": 8.89,
+    "max_err_deg": 0.036
+   }
+  },
+  {
+   "name": "Psamathe",
+   "id": 810,
+   "tier": 3,
+   "axes": [
+    20,
+    20,
+    20
+   ],
+   "el": {
+    "frame": "ecliptic",
+    "ephem": "NEP104",
+    "epoch": "2020-01-01.0 TDB",
+    "epoch_jd_tdb": 2458849.5,
+    "a": 47646600,
+    "e": 0.413,
+    "w": 143.34858,
+    "M": 255.22886,
+    "i": 127.8,
+    "node": 297.499019,
+    "P": 9149,
+    "n": 0.039348563,
+    "P_w": 1484,
+    "P_node": 1333,
+    "dw": 0.000664168655,
+    "dnode": 0.000739404564,
+    "ref": 43,
+    "dM": 0.039423799,
+    "M_epoch": 183.2,
+    "w_epoch": 148.2,
+    "node_epoch": 302.9,
+    "angles_at": "M, w, node propagated to J2000.0 TDB with dM, dw, dnode (10-ephem.js ignores epoch)"
+   },
+   "fit": {
+    "t0": 10219.500801,
+    "t0_utc": "2027-12-25T00:00:00Z",
+    "dL0": -107.698,
+    "dn": 0.01802813,
+    "dk": 0.0215703,
+    "dh": -0.0447247,
+    "dN0": 15.2075,
+    "dNn": 0.002186421,
+    "di": -1.93532,
+    "span": "2026-12-19..2028-12-31",
+    "max_err_deg_before": 78.37,
+    "max_err_deg": 0.024
+   }
+  },
+  {
+   "name": "Neso",
+   "id": 813,
+   "tier": 3,
+   "axes": [
+    30,
+    30,
+    30
+   ],
+   "el": {
+    "frame": "ecliptic",
+    "ephem": "NEP104",
+    "epoch": "2020-01-01.0 TDB",
+    "epoch_jd_tdb": 2458849.5,
+    "a": 49897800,
+    "e": 0.455,
+    "w": 89.8,
+    "M": 99.157089,
+    "i": 128.4,
+    "node": 48.948829,
+    "P": 9805,
+    "n": 0.036715961,
+    "P_w": 0,
+    "P_node": 1116,
+    "dw": 0,
+    "dnode": 0.000883177673,
+    "ref": 43,
+    "dM": 0.037599139,
+    "M_epoch": 13.8,
+    "w_epoch": 89.8,
+    "node_epoch": 55.4,
+    "angles_at": "M, w, node propagated to J2000.0 TDB with dM, dw, dnode (10-ephem.js ignores epoch)"
+   },
+   "fit": {
+    "t0": 10219.500801,
+    "t0_utc": "2027-12-25T00:00:00Z",
+    "dL0": 88.6516,
+    "dn": -0.0164488,
+    "dk": -0.0564585,
+    "dh": -0.151779,
+    "dN0": 9.35472,
+    "dNn": 0.003299882,
+    "di": 16.1484,
+    "span": "2026-12-19..2028-12-31",
+    "max_err_deg_before": 46.65,
+    "max_err_deg": 0.013
+   }
+  }
+ ]
+}

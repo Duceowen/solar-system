@@ -1,0 +1,94 @@
+name: Update website data
+
+# The website is docs/. This job refreshes docs/data/ (JPL Horizons and JPL
+# small-body data, which a browser cannot fetch itself) and publishes docs/
+# to GitHub Pages. Data is not committed: it is kept between runs in the
+# Actions cache, so the repository stays small.
+on:
+  schedule:
+    # About every 30 minutes (GitHub may start scheduled jobs a little late).
+    - cron: "7,37 * * * *"
+  push:
+    branches: [main]
+    paths: ["docs/**", "tools/**", ".github/workflows/data.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write  # only for the keep-alive commit below
+  pages: write
+  id-token: write
+
+concurrency:
+  group: website-data
+  cancel-in-progress: false
+
+env:
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # The data from the last run (newer than the copy in the repository).
+      - name: Restore data
+        uses: actions/cache/restore@v4
+        with:
+          path: docs/data
+          key: web-data-${{ github.run_id }}
+          restore-keys: web-data-
+
+      - name: Date the data files by their contents
+        run: python tools/fetcher/set_mtimes.py docs/data
+
+      # One source failing must not keep the site from publishing the rest.
+      - name: Fetch JPL data
+        run: python tools/fetcher/run_web.py || echo "::warning::some data could not be fetched; the last copies stay"
+
+      - name: Save data
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: docs/data
+          key: web-data-${{ github.run_id }}
+
+      - name: Check sizes (each file under 100 MB, the site under 1 GB)
+        run: |
+          big=$(find docs -type f -size +95M)
+          if [ -n "$big" ]; then echo "Too big: $big"; exit 1; fi
+          total=$(du -sm docs | cut -f1)
+          echo "Site: ${total} MB"
+          if [ "$total" -gt 950 ]; then exit 1; fi
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      # GitHub turns scheduled jobs off after 60 days without a commit. An
+      # empty commit every 50 days keeps this one running.
+      - name: Keep the schedule alive
+        if: github.event_name == 'schedule'
+        run: |
+          last=$(git log -1 --format=%ct)
+          if [ $(( $(date +%s) - last )) -gt $(( 50 * 86400 )) ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit --allow-empty -m "Keep the data job scheduled"
+            git push
+          fi
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

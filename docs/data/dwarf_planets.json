@@ -1,0 +1,123 @@
+{
+  "_comment": "Dwarf planets, big asteroids, interstellar visitors and Apophis, as data (like spacecraft.json and mars_moons.json). Positions: JPL Horizons, cached daily by fetcher/fetch_smallbodies.py in data/smallbody-ephem.json (key = row key; 'horizons' is the COMMAND, 'center' the Horizons centre: @10 the Sun, @201xxxxxx a dwarf planet's system barycentre for its moons). Orbit lines: SBDB elements (data/smallbody-orbits.json, monthly; 'sbdb' is the SBDB search string). R_km: mean radius; axes_km: semi-axes [x, pole, y] for an ellipsoid; albedo: geometric albedo (bodies with no map are drawn plain grey at this brightness, no invented features). look: pole RA/Dec (J2000, deg) and prime meridian w = [W0, deg/day] (NAIF pck00011 for Ceres and Vesta; Ortiz et al. 2017 pole and period for Haumea, its phase unknown; the rest have no map, so no spin is shown). map/mapHi/mapNear_km, shape lo/hi/near_km: as in mars_moons.json (hi only when close). tier: label tier (1 always, 2 zoomed out, 3 close). focus: number in the body picker (sub: indented under the body before it). tour: for getTourTarget (saturn-src/90-tour-targets.js). info: the info panel text.",
+  "bodies": [
+    {
+      "key": "ceres", "name": "Ceres", "horizons": "1;", "sbdb": "1", "center": "@10",
+      "R_km": 469.7, "albedo": 0.09, "tier": 2, "focus": 49, "class": "dwarf planet",
+      "look": { "ra": 291.418, "dec": 66.764, "w": [170.65, 952.1532] },
+      "map": "textures/smallbodies/ceres-1k.jpg", "mapHi": "textures/smallbodies/ceres-4k.jpg", "mapNear_km": 6000, "tint": [0.85, 0.85, 0.85],
+      "mapCredit": "Ceres Dawn FC global mosaic, 140 m/px (NASA/JPL-Caltech/UCLA/MPS/DLR/IDA, Dawn Team, via USGS Astrogeology)",
+      "shape": { "lo": "textures/smallbodies/ceres-256.bin", "hi": "textures/smallbodies/ceres-1024.bin", "near_km": 3000, "credit": "Ceres Dawn HAMO DTM, 137 m/px (DLR, Preusker et al. 2016, via USGS Astrogeology)" },
+      "home_km": 2600, "zoom_km": [15, 50000000],
+      "tour": { "safeRadius_km": 520, "viewDistance_km": 2400, "view": "north-day" },
+      "info": "The largest object in the asteroid belt, and a dwarf planet: about 939 km across, a little flattened at the poles by its 9-hour spin. NASA's Dawn spacecraft orbited it from 2015 to 2018 and mapped the whole surface. The map and the shape here are Dawn's."
+    },
+    {
+      "key": "vesta", "name": "Vesta", "horizons": "4;", "sbdb": "4", "center": "@10",
+      "R_km": 262.7, "albedo": 0.42, "tier": 3, "focus": 50, "class": "asteroid",
+      "look": { "ra": 309.031, "dec": 42.235, "w": [285.39, 1617.3329428] },
+      "map": "textures/smallbodies/vesta-1k.jpg", "mapHi": "textures/smallbodies/vesta-4k.jpg", "mapNear_km": 3500,
+      "mapCredit": "Vesta Dawn FC HAMO global mosaic, 60 m/px, Claudia Double Prime system (NASA/JPL-Caltech/UCLA/MPS/DLR/IDA, Dawn Team, via USGS Astrogeology)",
+      "shape": { "lo": "textures/smallbodies/vesta-256.bin", "hi": "textures/smallbodies/vesta-1024.bin", "near_km": 1800, "credit": "Vesta Dawn HAMO DTM, 93 m/px (DLR, via USGS Astrogeology)" },
+      "home_km": 1500, "zoom_km": [10, 50000000],
+      "tour": { "safeRadius_km": 310, "viewDistance_km": 1400, "view": "south-day" },
+      "info": "One of the biggest asteroids, about 573 x 557 x 446 km. The giant crater Rheasilvia, about 500 km across, covers most of its south pole. NASA's Dawn spacecraft orbited it in 2011 and 2012; the map and the shape here are Dawn's."
+    },
+    {
+      "key": "pallas", "name": "Pallas", "horizons": "2;", "sbdb": "2", "center": "@10",
+      "R_km": 256.5, "albedo": 0.155, "tier": 3, "focus": 51, "class": "asteroid",
+      "home_km": 1500, "zoom_km": [30, 50000000],
+      "tour": { "safeRadius_km": 300, "viewDistance_km": 1500, "view": "day" },
+      "info": "One of the biggest asteroids, about 513 km across. Its orbit is tilted steeply, about 35 degrees to the planets'. No spacecraft has visited, so we don't know what the surface looks like."
+    },
+    {
+      "key": "eris", "name": "Eris", "horizons": "136199;", "sbdb": "136199", "center": "@10",
+      "R_km": 1163, "albedo": 0.96, "tier": 2, "focus": 52, "class": "dwarf planet",
+      "home_km": 6000, "zoom_km": [60, 50000000],
+      "tour": { "safeRadius_km": 1300, "viewDistance_km": 95000, "view": "with-moon", "moon": "dysnomia" },
+      "info": "A dwarf planet about the size of Pluto (2,326 km across), now about 95 times as far from the Sun as the Earth is. It is one of the brightest, whitest objects in the solar system. No spacecraft has visited, so no map exists and we don't know what the surface looks like."
+    },
+    {
+      "key": "dysnomia", "name": "Dysnomia", "horizons": "120136199", "center": "@20136199", "parent": "eris",
+      "R_km": 350, "tier": 3, "focus": 53, "sub": true, "class": "moon",
+      "home_km": 2500, "zoom_km": [30, 50000000],
+      "tour": { "safeRadius_km": 420, "viewDistance_km": 2500, "view": "day" },
+      "info": "Eris's moon, about 700 km across (its size is not well known). It goes round Eris every 16 days, about 37,000 km away. No spacecraft has visited, so we don't know what the surface looks like."
+    },
+    {
+      "key": "haumea", "name": "Haumea", "horizons": "136108;", "sbdb": "136108", "center": "@10",
+      "R_km": 1161, "axes_km": [1161, 513, 852], "albedo": 0.51, "tier": 2, "focus": 54, "class": "dwarf planet",
+      "look": { "ra": 285.1, "dec": -10.6, "w": [0, 2206.7213] },
+      "shape": { "lo": "textures/smallbodies/haumea.bin", "credit": "Haumea ellipsoid, semi-axes 1161 x 852 x 513 km (Ortiz et al. 2017)" },
+      "ring": { "a_km": 2287, "w_km": 70 },
+      "home_km": 9000, "zoom_km": [60, 50000000],
+      "tour": { "safeRadius_km": 2500, "viewDistance_km": 9000, "view": "ring-30" },
+      "info": "A dwarf planet stretched into an egg shape, about 2,320 x 1,700 x 1,030 km, by its fast spin: once every 3.9 hours. It has a thin ring round its equator. Its moons Hi'iaka and Namaka aren't in JPL's data yet, so they're not shown. Where its long end points right now is not known, so the spin shown starts at a made-up angle. No spacecraft has visited, so we don't know what the surface looks like."
+    },
+    {
+      "key": "makemake", "name": "Makemake", "horizons": "136472;", "sbdb": "136472", "center": "@10",
+      "R_km": 715, "albedo": 0.83, "tier": 2, "focus": 55, "class": "dwarf planet",
+      "home_km": 4000, "zoom_km": [40, 50000000],
+      "tour": { "safeRadius_km": 800, "viewDistance_km": 4000, "view": "day" },
+      "info": "A dwarf planet about 1,430 km across, in the Kuiper belt. It has one small moon that isn't in JPL's data yet, so it is not shown. No spacecraft has visited, so we don't know what the surface looks like."
+    },
+    {
+      "key": "gonggong", "name": "Gonggong", "horizons": "225088;", "sbdb": "225088", "center": "@10",
+      "R_km": 615, "albedo": 0.14, "tier": 3, "focus": 56, "class": "likely dwarf planet",
+      "home_km": 3500, "zoom_km": [40, 50000000],
+      "tour": { "safeRadius_km": 700, "viewDistance_km": 3500, "view": "day" },
+      "info": "A likely dwarf planet, about 1,230 km across, far beyond Neptune. Its moon Xiangliu isn't in JPL's data yet, so it is not shown. No spacecraft has visited, so we don't know what the surface looks like."
+    },
+    {
+      "key": "quaoar", "name": "Quaoar", "horizons": "50000;", "sbdb": "50000", "center": "@10",
+      "R_km": 549, "albedo": 0.11, "tier": 3, "focus": 57, "class": "dwarf planet",
+      "home_km": 3000, "zoom_km": [30, 50000000],
+      "tour": { "safeRadius_km": 650, "viewDistance_km": 30000, "view": "with-moon", "moon": "weywot" },
+      "info": "A dwarf planet about 1,098 km across, in the Kuiper belt. In 2023 scientists found a ring around Quaoar, far outside the distance where rings were thought possible (not drawn here: its tilt isn't certain). Its moon is Weywot. No spacecraft has visited, so we don't know what the surface looks like."
+    },
+    {
+      "key": "weywot", "name": "Weywot", "horizons": "120050000", "center": "@20050000", "parent": "quaoar", "dotOnly": true,
+      "tier": 3, "class": "moon",
+      "info": "Quaoar's moon, shown as a dot: it is too small and far away for its shape to be known. No spacecraft has visited, so we don't know what the surface looks like."
+    },
+    {
+      "key": "orcus", "name": "Orcus", "horizons": "90482;", "sbdb": "90482", "center": "@10",
+      "R_km": 455, "albedo": 0.23, "tier": 3, "focus": 58, "class": "likely dwarf planet",
+      "home_km": 2500, "zoom_km": [30, 50000000],
+      "tour": { "safeRadius_km": 550, "viewDistance_km": 20000, "view": "with-moon", "moon": "vanth" },
+      "info": "A likely dwarf planet, about 910 km across, in the Kuiper belt. Its moon is Vanth. No spacecraft has visited, so we don't know what the surface looks like."
+    },
+    {
+      "key": "vanth", "name": "Vanth", "horizons": "120090482", "center": "@20090482", "parent": "orcus", "dotOnly": true,
+      "tier": 3, "class": "moon",
+      "info": "Orcus's moon, shown as a dot. No spacecraft has visited, so we don't know what the surface looks like."
+    },
+    {
+      "key": "sedna", "name": "Sedna", "horizons": "90377;", "sbdb": "90377", "center": "@10",
+      "R_km": 453, "albedo": 0.41, "tier": 3, "focus": 59, "class": "likely dwarf planet",
+      "pathAlpha": 0.12,
+      "home_km": 2500, "zoom_km": [30, 50000000],
+      "tour": { "safeRadius_km": 550, "viewDistance_km": 2500, "view": "day" },
+      "info": "A likely dwarf planet, about 900 km across (not well known). Its orbit is so stretched that it reaches far beyond the Kuiper belt: the middle of its orbit is 544 times as far from the Sun as the Earth. No spacecraft has visited, so we don't know what the surface looks like."
+    }
+  ],
+  "visitors": [
+    {
+      "key": "atlas3i", "name": "3I/ATLAS", "horizons": "DES=3I;", "sbdb": "3I", "tier": 2, "focus": 60,
+      "tour": { "safeRadius_km": 100, "viewDistance_km": 2.2e9, "view": "whole-path" },
+      "info": "The third visitor from another star system ever found, spotted in July 2025 (also called C/2025 N1). Came from another star system and will leave ours forever."
+    },
+    {
+      "key": "oumuamua", "name": "1I/\u02bbOumuamua", "horizons": "DES=1I;", "sbdb": "1I", "tier": 3,
+      "info": "The first visitor from another star system ever found, spotted in 2017. Came from another star system and will leave ours forever."
+    },
+    {
+      "key": "borisov", "name": "2I/Borisov", "horizons": "DES=2I;", "sbdb": "2I", "tier": 3,
+      "info": "The second visitor from another star system, a comet found in 2019. Came from another star system and will leave ours forever."
+    }
+  ],
+  "apophis": {
+    "key": "apophis", "name": "Apophis", "horizons": "99942;", "tier": 3,
+    "info": "An asteroid about 340 m across. On 13 April 2029 it passes by the Earth closer than the satellites that hover over one spot (geostationary orbit, 35,786 km up): about 38,000 km from the Earth's centre."
+  }
+}

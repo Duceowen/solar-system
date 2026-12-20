@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A real-time 3D model of the Solar System with live data from NASA, NOAA and others. Free for classrooms.">
+  <title>Real-Time Solar System</title>
+  <link rel="stylesheet" href="css/style.css?v=22">
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div id="hits"></div>
+  <div id="cockpit" hidden></div>
+  <div id="labels"></div>
+  <div id="mainui">
+  <div id="hud"></div>
+  <div id="learn"></div>
+  <div id="tourcap" hidden></div>
+  <div id="zoom" aria-label="Zoom">
+    <button class="zfocus" title="Where you are: click to go to the Sun, Mercury, Venus, the Earth, the Moon, Mars, Jupiter, Saturn, Uranus, Neptune and their moons, Pluto or the Roadster">Earth &#9662;</button>
+    <div class="zmenu" hidden></div>
+    <button class="zview" title="Change how the Sun is shown">Solar filter</button>
+    <button class="ztour" title="Guided tour of the Solar System (click the view to stop)">Tour</button>
+    <button class="znorth" title="Reset orientation (north up)"><i><span>&#9650;</span>N</i></button>
+    <button class="zbtn" data-step="in" title="Zoom in (hold to keep zooming)">+</button>
+    <div class="ztrack"><div class="zfill"></div><div class="zthumb"></div></div>
+    <button class="zbtn" data-step="out" title="Zoom out">&minus;</button>
+    <div class="zalt"></div>
+  </div>
+  </div>
+  <script src="js/vendor/three/three-core-1.js?v=126"></script>
+  <script src="js/vendor/three/three-core-2.js?v=126"></script>
+  <script src="js/vendor/three/three-core-3.js?v=126"></script>
+  <script src="js/vendor/three/three-core-4.js?v=126"></script>
+  <script src="js/vendor/three/three-core-5.js?v=126"></script>
+  <script src="js/vendor/three/three-core-6.js?v=126"></script>
+  <script src="js/vendor/three/three-core-7.js?v=126"></script>
+  <script src="js/vendor/three/three-module-1.js?v=126"></script>
+  <script src="js/vendor/three/three-module-2.js?v=126"></script>
+  <script src="js/vendor/three/three-module-3.js?v=126"></script>
+  <script src="js/vendor/three/three-module-4.js?v=126"></script>
+  <script src="js/vendor/three/three-module-5.js?v=126"></script>
+  <script src="js/core/state-time.js?v=126"></script>
+  <script src="js/vendor/astronomy.js?v=126"></script>
+  <script src="js/core/units-ephemeris.js?v=126"></script>
+  <script src="js/earth/earth.js?v=130"></script>
+  <script src="js/core/sky.js?v=130"></script>
+  <script src="js/data/live-pause.js?v=127"></script>
+  <script src="js/core/framerate.js?v=127"></script>
+  <script src="js/bodies/moon.js?v=130"></script>
+  <script src="js/bodies/saturn-ice-marsmoons.js?v=126"></script>
+  <script src="js/spacecraft/spacecraft.js?v=127"></script>
+  <script src="js/spacecraft/craftlook-heliosphere-roadster.js?v=134"></script>
+  <script src="js/smallbodies/smallbodies.js?v=127"></script>
+  <script src="js/sun/sunx.js?v=126"></script>
+  <script src="js/tour/tour-targets.js?v=126"></script>
+  <script src="js/bodies/planet-extras.js?v=127"></script>
+  <script src="js/ui/body-menu.js?v=126"></script>
+  <script src="js/tour/guided-tour.js?v=126"></script>
+  <script src="js/bodies/planets.js?v=130"></script>
+  <script src="js/sun/sun.js?v=126"></script>
+  <script src="js/ui/zoom-camera.js?v=126"></script>
+  <script src="js/earth/imagery.js?v=130"></script>
+  <script src="js/earth/clouds-aurora-lightning.js?v=130"></script>
+  <script src="js/earth/tides-location.js?v=126"></script>
+  <script src="js/ui/hud-learning.js?v=126"></script>
+  <script src="js/ui/settings.js?v=133"></script>
+  <script>window.APP_VERSION = "1.0.0";</script>
+  <script src="js/platform/app-shell.js?v=1.0.0"></script>
+  <script src="js/main.js?v=132"></script>
+</body>
+</html>

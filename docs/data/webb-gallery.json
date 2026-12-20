@@ -1,0 +1,42 @@
+{
+ "generated": "2026-12-19T11:03:35Z",
+ "source": "https://feeds.feedburner.com/esawebb/images/",
+ "license": "ESA/Webb, CC BY 4.0 (https://esawebb.org/copyright/)",
+ "items": [
+  {
+   "title": "NGC 602 NIRCam (crop)",
+   "date": "2026-12-18",
+   "credit": "ESA/Webb, NASA & CSA, P. Zeidler, E. Sabbi, A. Nota, M. Zamani (ESA/Webb)",
+   "link": "https://esawebb.org/images/potm2612b/",
+   "file": "webb-gallery/potm2612b.jpg"
+  },
+  {
+   "title": "Pillars of gas protecting protostars",
+   "date": "2026-12-03",
+   "credit": "ESA/Webb, NASA & CSA, M. Reiter",
+   "link": "https://esawebb.org/images/potm2611e/",
+   "file": "webb-gallery/potm2611e.jpg"
+  },
+  {
+   "title": "Cassiopeia A (MIRI image)",
+   "date": "2026-11-23",
+   "credit": "NASA, ESA, CSA, T. Temim (Columbia University), R. Arendt (UMBC), D. Milisavljevic (Purdue University). Image Processing: J. DePasquale (STScI).",
+   "link": "https://esawebb.org/images/weic2624a/",
+   "file": "webb-gallery/weic2624a.jpg"
+  },
+  {
+   "title": "Cat’s Head Nebula (Webb NIRCam image)",
+   "date": "2026-10-29",
+   "credit": "NASA, ESA, CSA, STScI. Image Processing: J. Depasquale (STScI)",
+   "link": "https://esawebb.org/images/weic2622c/",
+   "file": "webb-gallery/weic2622c.jpg"
+  },
+  {
+   "title": "Stars brewing in a nebulous cauldron",
+   "date": "2026-10-22",
+   "credit": "ESA/Webb, NASA & CSA, E. Sabbi, M. Zamani (ESA/Webb) Acknowledgement: M. H. Özsaraç",
+   "link": "https://esawebb.org/images/potm2610a/",
+   "file": "webb-gallery/potm2610a.jpg"
+  }
+ ]
+}

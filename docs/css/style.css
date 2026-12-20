@@ -1,0 +1,250 @@
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #000;
+  overflow: hidden;
+  color: rgba(232, 236, 242, var(--text-a, 0.62));
+  font: 13px/1.45 "Segoe UI", system-ui, sans-serif;
+}
+#view { display: block; width: 100%; height: 100%; }
+#hud, #labels, #learn { position: absolute; inset: 0; pointer-events: none; }
+.clock { position: absolute; top: 28px; left: 36px; text-shadow: 0 1px 2px rgba(0,0,0,.75); z-index: 2; }
+body.solar-on .clock { max-width: 336px; }
+.time { font-size: 16px; font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+.time span, .sub { font-size: 12px; opacity: 0.8; }
+.sub { margin-top: 2px; }
+.warn { letter-spacing: 0.02em; }
+:root { --edge-right: 100px; }
+.events {
+  position: absolute; top: 28px; right: var(--edge-right, 100px); text-align: right;
+  max-width: 440px; text-shadow: 0 1px 2px rgba(0,0,0,.75); font-size: 12px;
+}
+.events h2 {
+  margin: 0 0 6px; font-size: 10px; font-weight: 600; letter-spacing: 0.16em;
+  text-transform: uppercase; opacity: 0.75;
+}
+.events .row { margin: 2px 0; }
+.events .row span { opacity: 0.8; font-variant-numeric: tabular-nums; margin-right: 6px; }
+.legend, .tide {
+  position: absolute; right: var(--edge-right, 100px); bottom: 28px; text-align: right;
+  font-size: 11px; text-shadow: 0 1px 2px rgba(0,0,0,.75);
+}
+.tide { right: auto; left: 36px; bottom: 28px; max-width: 640px; }
+#learn {
+  left: 36px; bottom: 64px; top: auto; right: auto;
+  max-width: 460px; text-shadow: 0 1px 2px rgba(0,0,0,.8);
+}
+#learn h3 {
+  margin: 0 0 4px; font-size: 10px; letter-spacing: 0.14em;
+  text-transform: uppercase; font-weight: 600; opacity: 0.8;
+}
+#learn p { margin: 0; font-size: 12.5px; }
+.flag {
+  position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%);
+  font-size: 11px; letter-spacing: 0.08em; text-shadow: 0 1px 2px rgba(0,0,0,.75);
+}
+/* Zoom: Wallpaper Engine does not pass the mouse wheel to web wallpapers,
+   but clicks and drags do arrive. */
+#zoom {
+  position: absolute; top: 50%; right: var(--edge-right, 100px); transform: translateY(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  opacity: 0.45; transition: opacity .25s; user-select: none; touch-action: none;
+}
+#zoom:hover, #zoom.active { opacity: 0.95; }
+#zoom.hidden { display: none; }
+.zbtn, .znorth {
+  width: 38px; height: 38px; padding: 0; border-radius: 50%;
+  border: 1px solid rgba(232,236,242,.4); background: rgba(10,14,22,.55);
+  color: rgba(232,236,242,.95); font: 22px/34px "Segoe UI", system-ui, sans-serif; cursor: pointer;
+}
+.zbtn:hover, .znorth:hover { background: rgba(40,52,72,.75); }
+/* The guided tour's button (lit while it runs) and its captions. */
+.ztour {
+  padding: 5px 12px; border-radius: 14px; border: 1px solid rgba(232,236,242,.4);
+  background: rgba(10,14,22,.55); color: rgba(232,236,242,.95);
+  font: 12px/15px "Segoe UI", system-ui, sans-serif; cursor: pointer;
+}
+.ztour:hover { background: rgba(40,52,72,.75); }
+.ztour.on { background: rgba(70,95,135,.8); color: #fff; }
+#tourcap {
+  position: absolute; left: 50%; bottom: 9%; transform: translateX(-50%); max-width: min(760px, 70vw);
+  padding: 10px 18px; border-radius: 12px; background: rgba(10,14,22,.62);
+  color: rgba(240,244,250,.96); font: 19px/1.35 "Segoe UI", system-ui, sans-serif; text-align: center;
+  text-shadow: 0 1px 2px rgba(0,0,0,.6); pointer-events: none;
+}
+#tourcap[hidden] { display: none; }
+.zbtn.held { background: rgba(70,95,135,.8); }
+.znorth { font-size: 12px; line-height: 14px; font-weight: 600; letter-spacing: .04em; }
+.znorth i { display: block; font-style: normal; transition: transform .08s linear; }
+.znorth span { display: block; font-size: 9px; line-height: 9px; color: rgb(255,140,120); }
+.zfocus {
+  margin-bottom: 4px; padding: 6px 14px; border-radius: 15px;
+  border: 1px solid rgba(232,236,242,.4); background: rgba(10,14,22,.55);
+  color: rgba(232,236,242,.95); font: 13px/16px "Segoe UI", system-ui, sans-serif;
+  cursor: pointer; white-space: nowrap;
+}
+.zfocus:hover, .zfocus.open { background: rgba(40,52,72,.75); }
+/* While the body list is open, the controls stay fully visible. */
+#zoom.picking { opacity: 0.95; }
+/* The body list: beside the picker, so the slider does not move. */
+.zmenu {
+  position: absolute; top: 0; right: calc(100% + 10px);
+  display: flex; flex-direction: column; gap: 2px; padding: 6px; min-width: 110px;
+  border: 1px solid rgba(232,236,242,.3); border-radius: 12px; background: rgba(10,14,22,.82);
+}
+.zmenu[hidden] { display: none; }
+.zmenu button {
+  padding: 6px 12px; border: 0; border-radius: 8px; background: transparent; text-align: left;
+  color: rgba(232,236,242,.9); font: 13px/16px "Segoe UI", system-ui, sans-serif; cursor: pointer;
+  white-space: nowrap;
+}
+.zmenu button:hover { background: rgba(60,80,110,.7); }
+/* Moons, under their planet. */
+.zmenu button.sub { padding: 4px 12px 4px 26px; font-size: 12px; color: rgba(232,236,242,.78); }
+.zmenu button.cur { background: rgba(70,95,135,.55); color: #fff; font-weight: 600; }
+.zmenu button.cur::before { content: "\25CF  "; font-size: 9px; vertical-align: 1px; }
+/* The Sun's view switcher, under the focus button, only on the Sun. */
+.zview {
+  margin: -2px 0 4px; padding: 5px 12px; border-radius: 14px; max-width: 150px;
+  border: 1px solid rgba(255,200,120,.45); background: rgba(30,18,6,.6);
+  color: rgb(255,225,180); font: 12px/15px "Segoe UI", system-ui, sans-serif;
+  cursor: pointer; white-space: normal; text-align: center;
+}
+.zview:hover { background: rgba(70,45,15,.8); }
+.zview.off { display: none; }
+/* Live solar weather, top left, in the Sun view and on the tour: one box with
+   the clock as its first line (padding-top is set to the clock's height in
+   code), so it never sits on the planet and spacecraft panels at the bottom
+   left. */
+#solar {
+  position: absolute; left: 24px; top: 16px; width: 360px; box-sizing: border-box;
+  max-height: calc(100% - 330px); overflow: hidden;
+  padding: 12px 14px; border-radius: 10px; background: rgba(8,10,16,.55);
+  border: 1px solid rgba(255,210,150,.18); font-size: 15px; line-height: 1.45;
+  color: rgb(232,228,220); text-shadow: 0 1px 2px rgba(0,0,0,.8); pointer-events: none;
+}
+#solar.off { display: none; }
+#solar h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: rgb(255,214,150); }
+#solar .now { font-size: 27px; font-weight: 600; line-height: 1.1; }
+#solar .now small { font-size: 13px; font-weight: 400; opacity: .7; margin-left: 6px; }
+#solar .alert { margin: 6px 0; padding: 4px 8px; border-radius: 6px; background: rgba(200,60,30,.35); color: rgb(255,220,200); }
+#solar svg { display: block; margin: 6px 0 4px; }
+#solar ul { margin: 4px 0 0; padding: 0; list-style: none; }
+#solar li { display: flex; justify-content: space-between; }
+#solar .dim { opacity: .78; }
+#solar .row { display: flex; justify-content: space-between; }
+/* A wide invisible hit area around a thin visible rail. */
+.ztrack {
+  position: relative; width: 38px; height: 240px; cursor: pointer;
+}
+.ztrack::before {
+  content: ""; position: absolute; left: 18px; top: 0; bottom: 0; width: 3px;
+  border-radius: 1px; background: rgba(232,236,242,.25);
+}
+.zfill {
+  position: absolute; left: 18px; width: 3px; bottom: 0; border-radius: 1px;
+  background: rgba(150,200,255,.7);
+}
+.zthumb {
+  position: absolute; left: 8px; width: 22px; height: 22px; margin-top: -11px;
+  border-radius: 50%; background: rgba(232,236,242,.92);
+  box-shadow: 0 0 0 3px rgba(120,170,255,.25), 0 1px 3px rgba(0,0,0,.6);
+}
+.zalt {
+  font-size: 10.5px; letter-spacing: .04em; white-space: nowrap;
+  font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgba(0,0,0,.8);
+}
+.con-label {
+  position: absolute; transform: translate(-50%, -50%);
+  font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase;
+  white-space: nowrap; color: rgb(156, 175, 214); opacity: 0.5;
+  text-shadow: 0 1px 2px rgba(0,0,0,.9); pointer-events: none;
+}
+.body-label {
+  position: absolute; transform: translate(10px, -50%);
+  font-size: 11px; white-space: nowrap; color: rgb(240, 222, 186); opacity: 0.8;
+  text-shadow: 0 1px 2px rgba(0,0,0,.9); pointer-events: none;
+}
+/* The Earth is under a pixel from the Sun: a dot marks it. */
+.earth-label { color: rgb(170, 205, 255); }
+.earth-label::before {
+  content: ""; position: absolute; left: -12px; top: 50%; width: 5px; height: 5px;
+  margin-top: -2.5px; border-radius: 50%; background: rgb(120, 170, 255);
+  box-shadow: 0 0 6px rgba(120, 170, 255, .9);
+}
+.obj-label {
+  position: absolute; transform: translate(-50%, -50%);
+  font-size: 10px; font-style: italic; white-space: nowrap;
+  color: rgb(196, 170, 230); opacity: 0.6;
+  text-shadow: 0 1px 2px rgba(0,0,0,.9); pointer-events: none;
+}
+.obj-label::before {
+  content: ""; display: block; margin: 0 auto 2px; width: 7px; height: 7px;
+  border: 1px solid rgba(196, 170, 230, 0.7); border-radius: 50%;
+}
+.ar-label {
+  position: absolute; transform: translate(-50%, -50%);
+  font-size: 14px; white-space: nowrap; text-align: center; line-height: 1.3;
+  color: rgb(255, 236, 200); opacity: 0.95;
+  text-shadow: 0 1px 2px rgba(0,0,0,.95), 0 0 4px rgba(0,0,0,.8); pointer-events: none;
+}
+.ar-label small { display: block; font-size: 12.5px; opacity: .9; }
+.ar-label { background: rgba(6,6,10,.55); padding: 2px 8px; border-radius: 6px; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+.sun-info {
+  position: absolute; transform: translate(-50%, 0);
+  font-size: 12px; white-space: nowrap; text-align: center; line-height: 1.4;
+  color: rgb(240, 232, 220); opacity: 0.85;
+  text-shadow: 0 1px 2px rgba(0,0,0,.95); pointer-events: none;
+}
+.sun-info b { color: rgb(255, 214, 150); font-weight: 600; }
+.star-label {
+  position: absolute; transform: translate(8px, -6px);
+  font-size: 11px; white-space: nowrap; opacity: 0.78;
+  text-shadow: 0 1px 2px rgba(0,0,0,.85);
+}
+
+.minor-label { font-size: 10px; opacity: 0.55; }
+
+/* The Roadster's driver's seat: a cockpit over the view, clicks pass through. */
+#cockpit { position: fixed; inset: 0; pointer-events: none; }
+#cockpit svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#cockpit .trip {
+  position: absolute; left: 50%; bottom: 4vh; transform: translateX(-10%);
+  font: 12px/1.5 system-ui, sans-serif; color: rgb(150, 205, 255); text-align: left;
+  background: rgba(5, 10, 18, 0.72); border: 1px solid rgba(120, 170, 230, 0.35);
+  border-radius: 8px; padding: 8px 12px; white-space: nowrap; text-shadow: 0 0 6px rgba(80, 160, 255, 0.5);
+}
+#cockpit .trip b { color: rgb(220, 236, 255); font-weight: 600; }
+
+/* One pane per screen when the view is split: input and labels. */
+#hits { position: absolute; inset: 0; }
+.pane-hit { position: absolute; top: 0; bottom: 0; left: 0; width: 100%; }
+.pane-labels { position: absolute; top: 0; bottom: 0; left: 0; width: 100%; overflow: hidden; }
+/* The clock, panels and zoom bar: on the main screen when split. */
+#mainui { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+#mainui #zoom, #mainui #solar { pointer-events: auto; }
+/* The Roadster cockpit photo, along the bottom; the trip low in the windscreen. */
+#cockpit { container-type: size; }
+#cockpit .ck-photo { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; }
+#cockpit .ck-trip { position: absolute; left: 50%; transform: translateX(-50%); bottom: 21cqw; text-align: center; white-space: nowrap; font-size: clamp(11px, 0.85cqw, 18px); line-height: 1.45; opacity: .85; text-shadow: 0 1px 3px rgba(0,0,0,.9); }
+
+/* Spacecraft info panel: light time from Earth, Webb's latest photos. */
+.craft-extra { margin-top: 6px; }
+.craft-extra .craft-light { margin: 0 0 4px; font-size: 12.5px; }
+.webb-gallery { margin-top: 6px; }
+.webb-gallery h3 { margin: 0 0 4px; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 600; opacity: 0.8; }
+.webb-gallery figure { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 6px; }
+.webb-gallery img { flex: none; width: 96px; height: 64px; object-fit: cover; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,.6); background: rgba(20,24,32,.6); }
+.webb-gallery figcaption { font-size: 11px; line-height: 1.3; min-width: 0; }
+.webb-gallery figcaption b { display: block; font-weight: 600; font-size: 12px; }
+.webb-gallery .wg-date { display: block; opacity: 0.75; font-variant-numeric: tabular-nums; }
+.webb-gallery .wg-credit { display: block; opacity: 0.8; font-size: 10.5px; }
+.webb-gallery .wg-license { margin: 2px 0 0; font-size: 10.5px; opacity: 0.75; }
+/* The Sun upgrade (saturn-src/80-sun.js): the note under the Sun's view button,
+   flare boxes, and the Earth panel's solar storm / DSN sections. */
+#zoom .sunnote { font-size: 11px; line-height: 1.35; text-align: center; opacity: .8; margin: -2px 0 6px; max-width: 120px; text-shadow: 0 1px 2px rgba(0,0,0,.9); pointer-events: none; }
+.flare-box { border: 1px solid rgba(255,190,110,.45); }
+.sunx-earth h4 { margin: 8px 0 2px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: rgb(255,214,150); }
+.sunx-earth p { margin: 2px 0; }
+.sunx-earth ul { margin: 2px 0; padding-left: 16px; }
+.sunx-earth .dim, .sunx-craft .dim { opacity: .75; }
