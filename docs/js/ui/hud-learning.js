@@ -154,8 +154,11 @@
         this.card.innerHTML = "";
         return;
       }
-      const body = fill(topic.body);
-      this.card.innerHTML = `<h3>${topic.title}</h3><p>${body}</p>`;
+      // Translated as a whole, before the live values go in (js/core/i18n.js);
+      // the card is then left alone by the page translator.
+      const body = fill(tx(topic.body));
+      this.card.setAttribute("data-noi18n", "");
+      this.card.innerHTML = `<h3>${tx(topic.title)}</h3><p>${body}</p>`;
     }
   };
   let fill = function fill(text) {
@@ -177,7 +180,7 @@
       location: sources.location.label || "",
       bulge: formatExag2(bulgeExaggeration())
     };
-    return text.replace(/\{(\w+)\}/g, (_, k) => map[k] ?? "");
+    return text.replace(/\{(\w+)\}/g, (_, k) => tx(map[k] ?? ""));
   };
   let formatExag2 = function formatExag2(n) {
     if (n < 1.05) return "1 (true scale)";

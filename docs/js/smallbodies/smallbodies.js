@@ -520,7 +520,7 @@ let sbListsLoad = function sbListsLoad() {
 // Dates for panels: a Julian date (TDB, near enough UTC for a day) as text.
 let sbJdText = function sbJdText(jd, withTime) {
   const d = new Date((jd - 2440587.5) * 864e5);
-  const s = d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  const s = d.toLocaleDateString(I18N.dateLocale("en-US"), { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
   return withTime ? s + " " + d.toISOString().slice(11, 16) + " UTC" : s;
 };
 
@@ -718,7 +718,7 @@ let cadMs = function cadMs(s) {
   return t - SAT_TDB_UTC_MS;
 };
 let neoLocal = function neoLocal(ms, year) {
-  return new Date(ms).toLocaleString(undefined, { month: "short", day: "numeric", year: year ? "numeric" : undefined, hour: "2-digit", minute: "2-digit" });
+  return new Date(ms).toLocaleString(I18N.dateLocale(void 0), { month: "short", day: "numeric", year: year ? "numeric" : undefined, hour: "2-digit", minute: "2-digit" });
 };
 let neoRows = function neoRows(L) {
   const have = SmallBodyEphem.data && SmallBodyEphem.data.moons || {};
@@ -1071,10 +1071,12 @@ let Showers = {
     if (!s) return null;
     const now = Spacecraft._sky ? Spacecraft._sky.date.getTime() : Date.now();
     const pk = solarLongitudeTime(s.peakSolLon, now - 182 * 864e5);
-    const M = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const M0 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    // Month names in the chosen language (js/core/i18n.js).
+    const M = I18N.lang === "en" ? M0 : M0.map((_, i) => new Date(Date.UTC(2027, i, 15)).toLocaleDateString(I18N.locale(), { month: "short", timeZone: "UTC" }));
     const lines = [
       `Up to about ${s.zhr} meteors an hour at the peak, for one person under a perfectly dark sky with the radiant overhead; most places see fewer.`,
-      `Peak: ${new Date(pk).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })} (your time), worked out from where the Earth is in its orbit. Active ${M[s.active[0][0] - 1]} ${s.active[0][1]} to ${M[s.active[1][0] - 1]} ${s.active[1][1]}.`,
+      `Peak: ${new Date(pk).toLocaleString(I18N.dateLocale(void 0), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })} (your time), worked out from where the Earth is in its orbit. Active ${M[s.active[0][0] - 1]} ${s.active[0][1]} to ${M[s.active[1][0] - 1]} ${s.active[1][1]}.`,
       `The meteors seem to come from this point in the sky, the radiant, and hit the air at about ${s.speed} km/s.`,
       s.parent ? `The dust comes from ${s.parentName}.` : "Where its dust comes from is not known for sure."
     ];

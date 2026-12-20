@@ -50,6 +50,11 @@ jobs:
           key: web-data-${{ github.run_id }}
           restore-keys: web-data-
 
+      # Files under docs/data that no fetcher writes come from the site build:
+      # the repository's copy must win over the older one in the cache.
+      - name: Keep the built files
+        run: git checkout -- docs/data/i18n docs/data/settings-meta.json
+
       - name: Date the data files by their contents
         run: python tools/fetcher/set_mtimes.py docs/data
 

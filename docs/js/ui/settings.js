@@ -29,7 +29,10 @@
       set: (v) => { v |= 0; state.showConstellations = v > 0; state.showConstellationNames = v === 2; },
       old: { constellations: (o) => o.constellations ? (o.constellationnames === false ? 1 : 2) : 0, constellationnames: null } },
     { key: "constellationbrightness", type: "slider", def: 1, group: "Display", label: "Constellation line brightness", set: (v) => LINES.con = clamp2(Number(v) || 0, 0, 2) },
-    { key: "constellationlang", type: "combo", def: 0, group: "Display", label: "Name language", state: "constellationLang" },
+    // One language for the whole wallpaper: names in the sky and all text
+    // (js/core/i18n.js). 1 = English with Latin constellation names.
+    { key: "constellationlang", type: "combo", def: 0, group: "Display", label: "Language",
+      set: (v) => { state.constellationLang = v | 0; I18N.select(v); } },
     { key: "starlabels", type: "bool", def: false, group: "Display", label: "Star labels", state: "showStarLabels" },
     { key: "milkyway", type: "bool", def: true, group: "Display", label: "Milky Way", state: "showMilkyWay" },
     { key: "clockstyle", type: "combo", def: 0, group: "Display", label: "Clock",

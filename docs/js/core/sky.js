@@ -561,6 +561,8 @@ void main() {
       this._builtFor = 0;
       this.labels = [];
       this.labelLayer = document.getElementById("labels");
+      // Labels are rebuilt every frame and translated as they are made.
+      if (this.labelLayer) this.labelLayer.setAttribute("data-noi18n", "");
     }
     async load() {
       const res = await fetch("data/stars.json");
@@ -1175,7 +1177,13 @@ void main() {
             e.vx = e.vy = 0;
             e.st = now;
           }
-        } else if (e.text !== c.text) e.el.textContent = e.text = c.text;
+        } else if (e.text !== c.text || e.lang !== I18N.lang) {
+          // Names in the chosen language here (js/core/i18n.js): the label
+          // layer is data-noi18n, so the page translator never rescans it.
+          e.text = c.text;
+          e.lang = I18N.lang;
+          e.el.textContent = tx(c.text);
+        }
         if (e.left !== x) e.el.style.left = `${e.left = x}px`;
         if (e.top !== y) e.el.style.top = `${e.top = y}px`;
         if (show !== e.shown) {

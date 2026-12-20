@@ -95,6 +95,11 @@
     if (q.has("quality")) state.quality = Number(q.get("quality"));
     if (q.get("ss") === "0") state.supersample = false;
     if (q.has("offsetHours")) state.offsetHours = Number(q.get("offsetHours"));
+    // ?lang=de (tests): the Language setting (js/core/i18n.js).
+    if (q.has("lang")) {
+      const i = I18N_LANGS.indexOf(q.get("lang"));
+      state.constellationLang = i < 0 ? 0 : i + 2;
+    }
   };
 
   // src/core/time.js
@@ -130,16 +135,19 @@
       if (h === 0) h = 12;
     }
     const p = (n) => String(n).padStart(2, "0");
+    // The date in the chosen language (js/core/i18n.js); English as before.
+    const loc = typeof I18N !== "undefined" && I18N.lang !== "en" ? I18N.locale() : null;
     return {
       time: `${p(h)}:${p(mi)}:${p(s)}${suffix}`,
-      date: `${mon} ${day}, ${year}`,
+      date: loc ? date.toLocaleDateString(loc, { year: "numeric", month: "short", day: "numeric", timeZone: utc ? "UTC" : void 0 }) : `${mon} ${day}, ${year}`,
       zone: utc ? "UTC" : "local"
     };
   };
   let formatWhen = function formatWhen(date) {
     const p = (n) => String(n).padStart(2, "0");
-    const mon = MON[date.getUTCMonth()];
-    return `${mon} ${p(date.getUTCDate())}  ${p(date.getUTCHours())}:${p(date.getUTCMinutes())} UTC`;
+    const loc = typeof I18N !== "undefined" && I18N.lang !== "en" ? I18N.locale() : null;
+    const day = loc ? date.toLocaleDateString(loc, { month: "short", day: "2-digit", timeZone: "UTC" }) : `${MON[date.getUTCMonth()]} ${p(date.getUTCDate())}`;
+    return `${day}  ${p(date.getUTCHours())}:${p(date.getUTCMinutes())} UTC`;
   };
   let ageText = function ageText(iso) {
     if (!iso) return "bundled";

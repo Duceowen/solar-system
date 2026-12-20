@@ -1,5 +1,8 @@
   // src/main.js
   applyQuery();
+  // Translation: watch the page, then load the language (js/core/i18n.js).
+  I18N.start();
+  I18N.select(state.constellationLang);
   let canvas = document.getElementById("view");
   let renderer = new WebGLRenderer({
     canvas,

@@ -84,7 +84,7 @@ let sunxEsc = function sunxEsc(s) {
 };
 let sunxLocal = function sunxLocal(ms) {
   // Shown in the computer's local time, with the day.
-  return new Date(ms).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return new Date(ms).toLocaleString(I18N.dateLocale(void 0), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 };
 let sunxUtc = function sunxUtc(ms) {
   return new Date(ms).toISOString().slice(11, 16) + " UTC";
@@ -127,8 +127,13 @@ uniform float uD;
 uniform float uRk;
 uniform float uDp;
 uniform float uRd;
+uniform float uTint;
 varying vec2 vUv;
 ${LOG_FRAG}
+vec3 discAt(vec2 t) {
+  vec3 a = texture2D(uA, t).rgb;
+  return uHasB > 0.5 ? mix(a, texture2D(uB, t).rgb, uMix) : a;
+}
 void main() {
   // p: solar radii from the disc centre (uF: disc radius / half the frame).
   vec2 p = (vUv - 0.5) * 2.0 / uF;
@@ -139,8 +144,19 @@ void main() {
   float inside = 1.0 - smoothstep(1.0 - aa, 1.0, r);
   if (uPart < 0.5 ? r > 1.0 : r < 1.0 - aa) discard;
   vec2 t = vec2(vUv.x, 1.0 - vUv.y);
-  vec3 a = texture2D(uA, t).rgb;
-  vec3 c = uHasB > 0.5 ? mix(a, texture2D(uB, t).rgb, uMix) : a;
+  vec3 c = discAt(t);
+  if (uTint > 0.5) {
+    // HMI visible light is a grey photo. Coloured like the 3D Sun's visible
+    // light (sun.js SUN_FRAG): its own limb darkening, as a ratio to the
+    // disc centre (four samples 0.2 radii out, so one sunspot can't skew
+    // it), times the same white-to-orange limb colour. Turning the camera
+    // then crossfades between two Suns that match.
+    float o = 0.1 * uF;
+    float c0 = 0.25 * (discAt(vec2(0.5 + o, 0.5)).r + discAt(vec2(0.5 - o, 0.5)).r + discAt(vec2(0.5, 0.5 + o)).r + discAt(vec2(0.5, 0.5 - o)).r);
+    float muc = sqrt(max(1.0 - r * r, 0.0));
+    vec3 cWhite = mix(vec3(1.0, 0.64, 0.34), vec3(1.0, 0.95, 0.86), pow(muc, 0.45)) * 0.88;
+    c = vec3(c.r / max(c0, 0.05)) * cWhite;
+  }
   if (uPart < 0.5) {
     gl_FragColor = vec4(c, uW * inside);
     // Depth of the real sphere here (not of the flat quad), so field lines
@@ -882,10 +898,14 @@ let SunX = {
     this._disc(sun, V, d, frame, want, v);
     // The disc's face blends over the 3D Sun; the halo fades as the SDO
     // corona takes over. At full disc the 3D Sun is not drawn at all.
+    // HMI (visible light, magnetogram) photos stop at the limb: no corona.
+    // There the 3D glow stays, so it doesn't vanish and return as the
+    // camera turns.
+    const ownCorona = !!(v.hv && v.hv !== 18 && v.hv !== 19);
     const u = sun.uniforms;
-    u.uShow.value = 1 - want;
+    u.uShow.value = ownCorona ? 1 - want : 1;
     sun.mesh.visible = want < 0.999;
-    sun.halo.visible = want < 0.999;
+    sun.halo.visible = !ownCorona || want < 0.999;
     // Field lines, turned with the Sun: Carrington -> Stonyhurst is a turn
     // by -L0 about the pole.
     if (this.lines) {
@@ -904,7 +924,7 @@ let SunX = {
   },
   _disc(sun, V, d, frame, w, v) {
     if (!this.disc) {
-      const uniforms = { uA: { value: null }, uB: { value: null }, uMix: { value: 0 }, uHasB: { value: 0 }, uW: { value: 0 }, uF: { value: SUNX_R1AU / 2.9 / 512 }, uMask: { value: 0 }, uPart: { value: 0 }, uD: { value: 0 }, uRk: { value: 0 }, uDp: { value: 1 }, uRd: { value: 1 }, logDepthBufFC: { value: 1 } };
+      const uniforms = { uA: { value: null }, uB: { value: null }, uMix: { value: 0 }, uHasB: { value: 0 }, uW: { value: 0 }, uF: { value: SUNX_R1AU / 2.9 / 512 }, uMask: { value: 0 }, uPart: { value: 0 }, uD: { value: 0 }, uRk: { value: 0 }, uDp: { value: 1 }, uRd: { value: 1 }, uTint: { value: 0 }, logDepthBufFC: { value: 1 } };
       // The face: normal blending, writes depth (hides what is behind the Sun).
       this.discMat = new ShaderMaterial({ uniforms, vertexShader: SUNX_DISC_VERT, fragmentShader: SUNX_DISC_FRAG, transparent: true, depthWrite: true });
       // The corona: additive, behind planets in front of the Sun.
@@ -931,6 +951,7 @@ let SunX = {
     u.uMix.value = frame.mix;
     u.uW.value = w;
     u.uMask.value = v.hv === 19 ? 1 : 0;
+    u.uTint.value = v.hv === 18 ? 1 : 0;
     const scale = this.frames && this.frames.scale || 2.9, size = this.frames && this.frames.size || 1024;
     const f = (this.frames && this.frames.rArcsec || SUNX_R1AU) / scale / (size / 2);
     u.uF.value = f;
@@ -1139,7 +1160,8 @@ let SunX = {
       if (!this._limb("box:" + f.id, d.dot(V))) continue;
       const lvl = f.level || 0;
       const state = f.active || (isFinite(f.end) && t < f.end) ? (isFinite(f.peak) && t < f.peak ? "rising" : "fading") : "ended";
-      const html = `${sunxEsc(f.cls || "Flare")} flare<small>peak ${isFinite(f.peak) ? sunxUtc(f.peak) : "…"} · ${state}</small>`;
+      // In the chosen language (the label layer is data-noi18n).
+      const html = `${tx(`${sunxEsc(f.cls || "Flare")} flare`)}<small>${tx(`peak ${isFinite(f.peak) ? sunxUtc(f.peak) : "…"} · ${state}`)}</small>`;
       const p = sunB.pos.clone().addScaledVector(d, SUN_R * 1.06);
       tiered.push({ key: "flare:" + f.id, dir: p.sub(cam), html, text: "", cls: "ar-label flare-box", tier: 1, pri: 2e8 + f.flux * 1e12 + lvl, center: true, smooth: true });
       n++;

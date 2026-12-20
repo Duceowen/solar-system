@@ -64,7 +64,7 @@ let pxEsc = function pxEsc(s) {
 };
 let pxDate = function pxDate(iso) {
   const t = Date.parse(iso);
-  return isFinite(t) ? new Date(t).toLocaleDateString(void 0, { year: "numeric", month: "short", day: "numeric" }) : "";
+  return isFinite(t) ? new Date(t).toLocaleDateString(I18N.dateLocale(void 0), { year: "numeric", month: "short", day: "numeric" }) : "";
 };
 
 // Credits are the Photojournal's own lines for each picture.

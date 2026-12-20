@@ -316,6 +316,8 @@ AppShell.fillCredits = async function (el) {
   h.textContent = "Credits" + (this.version ? ` \u00B7 version ${this.version}` : "");
   const p = document.createElement("div");
   p.className = "as-credits";
+  // CREDITS.md is the licence record: kept in English (js/core/i18n.js).
+  p.setAttribute("data-noi18n", "");
   // Plain text: headings and table pipes tidied, nothing interpreted as HTML.
   p.textContent = (text || "CREDITS.md is missing.").replace(/^#+\s*/gm, "").replace(/^\|?\s*-{3,}.*$/gm, "").replace(/\s*\|\s*/g, " \u00B7 ").replace(/`/g, "");
   el.append(h, p);
