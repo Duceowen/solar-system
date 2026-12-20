@@ -38,4 +38,14 @@ try:
 except Exception:
     fs.log.exception("small bodies failed")
     rc = 1
+# The Sun: Helioviewer frames (last 6 h), HEK flare locations and the NSO
+# GONG magnetogram, as the wallpaper's own sun task makes them. Without this
+# docs/data/sun/ only ever held the copy made at build time.
+try:
+    import fetch_sun
+    fetch_sun.log.addHandler(logging.StreamHandler(sys.stdout))
+    rc |= fetch_sun.main() or 0
+except Exception:
+    fs.log.exception("sun failed")
+    rc = 1
 sys.exit(1 if rc else 0)

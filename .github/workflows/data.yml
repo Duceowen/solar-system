@@ -1,7 +1,8 @@
 name: Update website data
 
 # The website is docs/. This job refreshes docs/data/ (JPL Horizons and JPL
-# small-body data, which a browser cannot fetch itself) and publishes docs/
+# small-body data, and the Sun's Helioviewer frames, flare locations and GONG
+# map, none of which a browser can fetch itself) and publishes docs/
 # to GitHub Pages. Data is not committed: it is kept between runs in the
 # Actions cache, so the repository stays small.
 on:
@@ -35,6 +36,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      # The Sun fetcher (tools/fetcher/fetch_sun.py) resizes frames and reads
+      # the GONG map with these.
+      - name: Install Pillow and NumPy
+        run: pip install "pillow>=10" "numpy>=1.24"
 
       # The data from the last run (newer than the copy in the repository).
       - name: Restore data
