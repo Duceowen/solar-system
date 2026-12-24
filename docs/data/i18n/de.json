@@ -555,5 +555,13 @@
 "pn20": "Magnetfeld",
 "pn21": "Magnetfeld ein- oder ausblenden",
 "pn22": "Jupiters Magnetfeld, gemessen von Juno. Blaues Leuchten: Strahlungsgürtel. Orange: Gas aus Ios Vulkanen. Das Leuchten ist ein maßstäbliches Modell",
-"pn23": "Ganymeds eigenes Magnetfeld (grün), eine Blase in dem Jupiters. Für diesen Moment berechnet aus Messungen von Juno und Galileo"
+"pn23": "Ganymeds eigenes Magnetfeld (grün), eine Blase in dem Jupiters. Für diesen Moment berechnet aus Messungen von Juno und Galileo",
+"pn24": "Merkurs schwaches Magnetfeld, gemessen von MESSENGER. Orange: seine mittlere Grenze zum Sonnenwind",
+"pn25": "Magnetfeld und Strahlungsgürtel der Erde (Leuchten: ein Modell). Orange: die Grenze, an der der Sonnenwind es aufhält, gerade 11 Erdradien entfernt",
+"pn26": "Magnetfeld und Strahlungsgürtel der Erde (Leuchten: ein Modell)",
+"pn27": "Der Mars hat sein globales Magnetfeld vor langer Zeit verloren. Diese Bögen stammen von magnetisiertem Gestein in seiner alten Kruste, gemessen von Mars Global Surveyor und MAVEN",
+"pn28": "Saturns Magnetfeld, gemessen von Cassini. Es ist fast genau an der Drehachse des Planeten ausgerichtet",
+"pn29": "Das gekippte Magnetfeld des Uranus, gemessen von Voyager 2 und mit Hubbles Messung seiner Drehung auf heute umgerechnet. Gold: magnetische Achse",
+"pn30": "Das gekippte Magnetfeld des Neptun, gemessen von Voyager 2 im Jahr 1989. Wohin es heute geneigt ist, ist nicht bekannt. Gold: magnetische Achse",
+"pn31": "Magnetfelder"
 }

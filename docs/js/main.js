@@ -331,8 +331,11 @@
   // The "Magnetic field" button. At Jupiter, back off far enough to see it.
   zoomControl.onFields = () => {
     state.showFields = !state.showFields;
+    if (state.showFields) rig.release();
     if (state.showFields && rig.body === "jupiter" && rig.alt < 1.2e6) rig.zoomTo(1.7e6);
     if (state.showFields && rig.body === "ganymede" && rig.alt < 1.2e4) rig.zoomTo(1.6e4);
+    const fz = state.showFields && FIELD_CFG[rig.body];
+    if (fz && rig.alt < fz.zoom[0]) rig.zoomTo(fz.zoom[1]);
     saveMemory();
   };
   let syncSunViewProp = function syncSunViewProp() {

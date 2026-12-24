@@ -121,6 +121,8 @@ AppShell.css = `
 .as-credits{white-space:pre-wrap;font:12px/1.45 system-ui,sans-serif;color:#c8cfdc}
 #as-update{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;background:rgba(20,24,32,.9);color:#dde;font:13px system-ui,sans-serif;border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:6px 8px 6px 12px;z-index:42;display:flex;gap:8px;align-items:center}
 #as-update button{font:12px system-ui,sans-serif;background:#2b3550;color:#fff;border:0;border-radius:6px;padding:4px 9px;cursor:pointer}
+/* The bottom caption goes above the buttons where the two would meet. */
+@media (max-width:1200px){ .flag{bottom:58px} }
 @media (max-width:600px){
   #events{left:35px;right:auto;top:96px;max-width:calc(100vw - 210px);text-align:left;font-size:11px}
   #events .row:nth-of-type(n+5){display:none}

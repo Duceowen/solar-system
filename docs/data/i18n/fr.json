@@ -585,5 +585,13 @@
 "pn20": "Champ magnétique",
 "pn21": "Afficher ou masquer le champ magnétique",
 "pn22": "Le champ magnétique de Jupiter, mesuré par Juno. Lueur bleue : ceintures de radiations. Orange : gaz des volcans d'Io. Les lueurs sont des modèles à l'échelle",
-"pn23": "Le champ magnétique propre de Ganymède (vert), une bulle dans celui de Jupiter. Calculé pour cet instant à partir des mesures de Juno et Galileo"
+"pn23": "Le champ magnétique propre de Ganymède (vert), une bulle dans celui de Jupiter. Calculé pour cet instant à partir des mesures de Juno et Galileo",
+"pn24": "Le faible champ magnétique de Mercure, mesuré par MESSENGER. Orange : sa limite moyenne face au vent solaire",
+"pn25": "Champ magnétique et ceintures de radiation de la Terre (lueur : un modèle). Orange : la limite où le vent solaire l'arrête, à 11 rayons terrestres en ce moment",
+"pn26": "Champ magnétique et ceintures de radiation de la Terre (lueur : un modèle)",
+"pn27": "Mars a perdu son champ magnétique global il y a longtemps. Ces boucles viennent de roches aimantées de sa vieille croûte, mesurées par Mars Global Surveyor et MAVEN",
+"pn28": "Le champ magnétique de Saturne, mesuré par Cassini. Il est aligné presque exactement sur la rotation de la planète",
+"pn29": "Le champ magnétique incliné d'Uranus, mesuré par Voyager 2 et ramené à aujourd'hui grâce à la mesure de sa rotation par Hubble. Doré : axe magnétique",
+"pn30": "Le champ magnétique incliné de Neptune, mesuré par Voyager 2 en 1989. On ne sait pas de quel côté il penche aujourd'hui. Doré : axe magnétique",
+"pn31": "Champs magnétiques"
 }

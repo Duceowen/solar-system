@@ -53,7 +53,7 @@ jobs:
       # Files under docs/data that no fetcher writes come from the site build:
       # the repository's copy must win over the older one in the cache.
       - name: Keep the built files
-        run: git checkout -- docs/data/i18n docs/data/settings-meta.json docs/data/ice_giant_maps.json docs/data/jupiter_field.json docs/data/tour.json
+        run: git checkout -- docs/data/i18n docs/data/settings-meta.json docs/data/ice_giant_maps.json docs/data/jupiter_field.json docs/data/planet_fields.json docs/data/tour.json
 
       - name: Date the data files by their contents
         run: python tools/fetcher/set_mtimes.py docs/data

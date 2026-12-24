@@ -710,5 +710,13 @@
 "pn20": "Magnetic field",
 "pn21": "Show or hide the magnetic field",
 "pn22": "Jupiter's magnetic field, measured by Juno. Blue glow: radiation belts. Orange: gas from Io's volcanoes. Glows are models, to scale",
-"pn23": "Ganymede's own magnetic field (green), a bubble inside Jupiter's. Worked out for right now from Juno and Galileo measurements"
+"pn23": "Ganymede's own magnetic field (green), a bubble inside Jupiter's. Worked out for right now from Juno and Galileo measurements",
+"pn24": "Mercury's weak magnetic field, measured by MESSENGER. Orange: its average edge against the solar wind",
+"pn25": "Earth's magnetic field and radiation belts (glow: a model). Orange: the edge where the solar wind stops it, 11 Earth radii out right now",
+"pn26": "Earth's magnetic field and radiation belts (glow: a model)",
+"pn27": "Mars lost its global magnetic field long ago. These loops come from magnetized rock in its old crust, measured by Mars Global Surveyor and MAVEN",
+"pn28": "Saturn's magnetic field, measured by Cassini. It lines up almost exactly with the planet's spin",
+"pn29": "Uranus's tilted magnetic field, measured by Voyager 2 and turned to today with Hubble's timing of its spin. Gold: magnetic axis",
+"pn30": "Neptune's tilted magnetic field, measured by Voyager 2 in 1989. Which way it leans today isn't known. Gold: magnetic axis",
+"pn31": "Magnetic fields"
 }

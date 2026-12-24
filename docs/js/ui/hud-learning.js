@@ -87,7 +87,8 @@
       // The heliosphere bubble, while it is in view (far out past Neptune).
       const hs = typeof sky !== "undefined" && sky && sky.heliosphere;
       if (hs && hs.mesh && hs.mesh.visible && hs.info && hs.info.debate) bits.push(`Heliosphere \xB7 ${hs.info.debate}`);
-      this.flag.textContent = bits.join("  \xB7  ");
+      // Each part is translated by itself: joined, they match no catalogue entry.
+      this.flag.textContent = bits.map((b) => tx(b)).join("  \xB7  ");
     }
     renderTide() {
       const t = sources.tide;

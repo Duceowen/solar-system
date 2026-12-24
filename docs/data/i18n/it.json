@@ -591,5 +591,13 @@
 "pn20": "Campo magnetico",
 "pn21": "Mostra o nascondi il campo magnetico",
 "pn22": "Il campo magnetico di Giove, misurato da Juno. Bagliore blu: fasce di radiazione. Arancione: gas dai vulcani di Io. I bagliori sono modelli in scala",
-"pn23": "Il campo magnetico proprio di Ganimede (verde), una bolla dentro quello di Giove. Calcolato per questo momento dalle misure di Juno e Galileo"
+"pn23": "Il campo magnetico proprio di Ganimede (verde), una bolla dentro quello di Giove. Calcolato per questo momento dalle misure di Juno e Galileo",
+"pn24": "Il debole campo magnetico di Mercurio, misurato da MESSENGER. Arancione: il suo limite medio contro il vento solare",
+"pn25": "Campo magnetico e fasce di radiazione della Terra (bagliore: un modello). Arancione: il limite dove il vento solare lo ferma, ora a 11 raggi terrestri",
+"pn26": "Campo magnetico e fasce di radiazione della Terra (bagliore: un modello)",
+"pn27": "Marte ha perso il suo campo magnetico globale molto tempo fa. Questi archi vengono da rocce magnetizzate della sua antica crosta, misurate da Mars Global Surveyor e MAVEN",
+"pn28": "Il campo magnetico di Saturno, misurato da Cassini. È allineato quasi esattamente con la rotazione del pianeta",
+"pn29": "Il campo magnetico inclinato di Urano, misurato da Voyager 2 e riportato a oggi con la misura della sua rotazione fatta da Hubble. Oro: asse magnetico",
+"pn30": "Il campo magnetico inclinato di Nettuno, misurato da Voyager 2 nel 1989. Non si sa da che parte penda oggi. Oro: asse magnetico",
+"pn31": "Campi magnetici"
 }

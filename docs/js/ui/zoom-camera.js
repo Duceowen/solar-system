@@ -101,6 +101,7 @@
         this.northBtn.addEventListener("pointerdown", (ev) => ev.stopPropagation());
         this.northBtn.addEventListener("click", (ev) => {
           stop(ev);
+          this.rig.release();
           this.rig.resetNorth();
         });
       }
@@ -109,6 +110,7 @@
         let timer = null;
         const step = () => {
           const r = this.rig;
+          r.release();
           const from = r.zoom ? r.zoom.alt : r.alt;
           r.zoomTo(from * (btn.dataset.step === "in" ? 0.6 : 1 / 0.6));
         };
@@ -146,6 +148,7 @@
     _fromY(y) {
       const r = this.track.getBoundingClientRect();
       const t = clamp2((y - r.top) / Math.max(1, r.height), 0, 1);
+      this.rig.release();
       const [lo, hi] = this.rig.zoomRange();
       this.rig.zoomTo(Math.exp(Math.log(lo) + t * (Math.log(hi) - Math.log(lo))));
     }
@@ -191,7 +194,7 @@
         // "As seen from Earth (SDO)" and the time-lapse under it.
         if (typeof SunX !== "undefined") SunX.note(this.el);
       }
-      // Jupiter's and its big moons' magnetic field switch.
+      // The magnetic field switch, where there is a field to show.
       if (this.fieldBtn) {
         const c = this.fieldBtn.classList;
         c.toggle("off", !MAG_BODIES.includes(r.body));
@@ -252,6 +255,7 @@
       window.addEventListener("pointerup", release);
       window.addEventListener("pointercancel", release);
       window.addEventListener("blur", release);
+      this._release = release;
       canvas2.addEventListener("wheel", (e) => this._wheel(e), { passive: false });
       // Any press or wheel on the view ends a shot (and the guided tour) where
       // the camera is.
@@ -307,6 +311,11 @@
     interrupt() {
       if (this.onInterrupt) this.onInterrupt();
       if (this.shot) this.endShot();
+    }
+    // The same for the buttons round the view (zoom, north): without it they
+    // did nothing while a shot was aiming the camera, which looked stuck.
+    release() {
+      if (this.shot || this.guided) this.interrupt();
     }
     _touch() {
       this._lastInput = performance.now();
@@ -457,6 +466,7 @@
       // icons over space or the HUD do not spin the Earth.
       if (!this.pick(ev)) return;
       this.dragging = true;
+      this._btn = ev.buttons & 1;
       this.coast = null; // a new press catches the globe
       this.vel = null;
       this.last.x = ev.clientX;
@@ -469,6 +479,9 @@
     }
     _move(ev) {
       this._ndcOf(ev);
+      // The button came up where the page could not see it: let go. (Only
+      // where the browser reports buttons at all.)
+      if (this.dragging && this._btn && !(ev.buttons & 1)) this._release();
       if (!this.dragging) return;
       const dx = ev.clientX - this.last.x;
       const dy = ev.clientY - this.last.y;
@@ -639,7 +652,23 @@
       }
       const pf = FOCUS_PLANETS[settings.focus];
       const want = settings.focus === 2 && this.sun && settings.showSun !== false ? "sun" : settings.focus === 1 && this.moon && this.moon.mesh.visible ? "moon" : pf && this.planets && this.planets[pf] && settings.showPlanets3d !== false ? pf : "earth";
+      // A shot belongs to the place it was started for: once another is picked
+      // (from the settings, say), it must not keep aiming at the old one.
+      if (this.shot && !this.shot.owns && !this.shot.tour && !this.guided) {
+        if (this.shot.focus === void 0) this.shot.focus = settings.focus;
+        else if (this.shot.focus !== settings.focus) this.endShot();
+      }
       if (want !== this.body) this._switch(want, sky2, settings);
+      // A view that is not a number (its body had no position yet) would stay
+      // broken for good: start again from the body's home view.
+      if (![this.lat, this.lon, this.alt].every(Number.isFinite) || this.upL && !Number.isFinite(this.upL.x + this.upL.y + this.upL.z)) {
+        const h = this._target(sky2, settings, true);
+        this.lat = Number.isFinite(h.lat) ? h.lat : 0;
+        this.lon = Number.isFinite(h.lon) ? h.lon : 0;
+        this.alt = Number.isFinite(h.alt) ? h.alt : MODE_ALT;
+        this.moved = false;
+        this.upL = this.goal = this.coast = this.zoom = null;
+      }
       const target = this._target(sky2, settings);
       this._glide(dt);
       this._ease(dt);
@@ -760,6 +789,13 @@
         }
         this._touch();
         if (f.t >= 1) this.fly = null;
+      }
+      // Never hand the camera a broken pose: keep the last good one, and drop
+      // whatever made it.
+      if (!Number.isFinite(pos.x + pos.y + pos.z + look.x + look.y + look.z + up.x + up.y + up.z)) {
+        this.shot = this.shot && this.shot.owns ? this.shot : null;
+        this.fly = null;
+        return;
       }
       this.camera.position.copy(pos);
       this.camera.up.copy(up);

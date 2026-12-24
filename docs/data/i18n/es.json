@@ -593,5 +593,13 @@
 "pn20": "Campo magnético",
 "pn21": "Mostrar u ocultar el campo magnético",
 "pn22": "El campo magnético de Júpiter, medido por Juno. Brillo azul: cinturones de radiación. Naranja: gas de los volcanes de Ío. Los brillos son modelos a escala",
-"pn23": "El campo magnético propio de Ganímedes (verde), una burbuja dentro del de Júpiter. Calculado para este momento con medidas de Juno y Galileo"
+"pn23": "El campo magnético propio de Ganímedes (verde), una burbuja dentro del de Júpiter. Calculado para este momento con medidas de Juno y Galileo",
+"pn24": "El débil campo magnético de Mercurio, medido por MESSENGER. Naranja: su límite medio frente al viento solar",
+"pn25": "Campo magnético y cinturones de radiación de la Tierra (brillo: un modelo). Naranja: el límite donde lo frena el viento solar, ahora a 11 radios terrestres",
+"pn26": "Campo magnético y cinturones de radiación de la Tierra (brillo: un modelo)",
+"pn27": "Marte perdió su campo magnético global hace mucho tiempo. Estos arcos provienen de roca magnetizada de su antigua corteza, medida por Mars Global Surveyor y MAVEN",
+"pn28": "El campo magnético de Saturno, medido por Cassini. Está alineado casi exactamente con el giro del planeta",
+"pn29": "El campo magnético inclinado de Urano, medido por Voyager 2 y llevado a hoy con la medida de su giro hecha por el Hubble. Dorado: eje magnético",
+"pn30": "El campo magnético inclinado de Neptuno, medido por Voyager 2 en 1989. No se sabe hacia dónde se inclina hoy. Dorado: eje magnético",
+"pn31": "Campos magnéticos"
 }

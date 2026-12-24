@@ -73,7 +73,7 @@
     { key: "showdsn", type: "bool", def: true, group: "Live data", label: "Deep Space Network links", state: "showDsn" },
     { key: "showstorms", type: "bool", def: true, group: "Live data", label: "Solar storm clouds", state: "showStorms" },
     { key: "showflares", type: "bool", def: true, group: "Live data", label: "Solar flare markers", state: "showFlares" },
-    { key: "showfields", type: "bool", def: false, group: "Live data", label: "Magnetic fields (Jupiter, Ganymede)", state: "showFieldsProp" },
+    { key: "showfields", type: "bool", def: false, group: "Live data", label: "Magnetic fields", state: "showFieldsProp" },
     // Sun: the Sun's own (sunmode is on the first page).
     // Tour
     { key: "toursec", type: "slider", def: 40, group: "Tour", label: "Tour: seconds at each stop (random tour)", state: "tourSec" },

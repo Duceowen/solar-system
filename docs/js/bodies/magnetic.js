@@ -10,7 +10,8 @@
   let MAG_RJ = 71492;
   // Ganymede's dipole, nT (Weber et al. 2022, Juno and Galileo): g10, g11, h11.
   let MAG_GAN = [-716.4, 56, 27];
-  let MAG_BODIES = ["jupiter", "io", "europa", "ganymede", "callisto"];
+  let MAG_JUP = ["jupiter", "io", "europa", "ganymede", "callisto"];
+  let MAG_BODIES = [...MAG_JUP, "mercury", "earth", "mars", "saturn", "uranus", "neptune"];
   let MAG_FRAG = `
 precision highp float;
 uniform vec3 uCam; // in Jupiter's own frame, in planet radii
@@ -89,6 +90,13 @@ void main() {
     out.push(P[n - 1]);
     return out;
   };
+  let magBox = function magBox(E) {
+    const box = new BufferGeometry(), P = [];
+    for (let i = 0; i < 8; i++) P.push(i & 1 ? E : -E, i & 2 ? E : -E, i & 4 ? E : -E);
+    box.setAttribute("position", new Float32BufferAttribute(P, 3));
+    box.setIndex([0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5]);
+    return box;
+  };
   let MagField = {
     data: null, on: false, _tubeAt: {}, _ganAt: null,
     init(S) {
@@ -122,11 +130,7 @@ void main() {
         });
         materials.push(m);
         // A plain box round it all; the shader finds the shapes inside.
-        const box = new BufferGeometry(), E = 8.4, P = [];
-        for (let i = 0; i < 8; i++) P.push(i & 1 ? E : -E, i & 2 ? E : -E, i & 4 ? E : -E);
-        box.setAttribute("position", new Float32BufferAttribute(P, 3));
-        box.setIndex([0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5]);
-        this.glow = new Mesh(box, m);
+        this.glow = new Mesh(magBox(8.4), m);
         this.glow.frustumCulled = false;
         this.glow.renderOrder = 4;
         this.lines.renderOrder = this.tubes.renderOrder = 5;
@@ -230,7 +234,7 @@ void main() {
     },
     update(sky2, settings, camera2, rig2) {
       const body = rig2 && rig2.body, J = planetBodies.jupiter, G = planetBodies.ganymede;
-      const on = !!settings.showFields && MAG_BODIES.includes(body) && J && J.placed;
+      const on = !!settings.showFields && MAG_JUP.includes(body) && J && J.placed;
       this.jup.visible = this.gan.visible = false;
       if (!on) return;
       if (!this.data) {
@@ -265,11 +269,250 @@ void main() {
     },
     // The line at the bottom of the screen.
     note(body) {
+      if (state.showFields && FIELD_CFG[body]) return PlanetFields.note(body);
       if (!state.showFields || !this.data) return null;
       if (body === "ganymede") return "Ganymede's own magnetic field (green), a bubble inside Jupiter's. Worked out for right now from Juno and Galileo measurements";
-      if (!MAG_BODIES.includes(body)) return null;
+      if (!MAG_JUP.includes(body)) return null;
       return "Jupiter's magnetic field, measured by Juno. Blue glow: radiation belts. Orange: gas from Io's volcanoes. Glows are models, to scale";
     }
   };
   SB_INIT.push((S) => MagField.init(S));
   SB_UPDATE.push((sky2, settings, camera2, rig2) => MagField.update(sky2, settings, camera2, rig2));
+
+  // The other planets' fields (Dec 2026): Mercury, Earth, Mars, Saturn, Uranus
+  // and Neptune. Lines: data/planet_fields.json (built by
+  // solar-wallpaper-builds/field-src/build_planets.js; sources in CREDITS.md).
+  // Earth's outer cage is where the solar wind stops the field, worked out
+  // from the wind measured right now (Shue et al. 1998); without a fresh
+  // measurement it is not drawn. Its belts are a model glow, to scale.
+  // zoom: [step back if closer than, to], km.
+  let FIELD_CFG = {
+    mercury: { R: 2439.7, zoom: [6e3, 9e3] },
+    earth: { R: 6378.137, zoom: [6e4, 9.5e4] },
+    mars: { R: 3389.5, zoom: [2.5e3, 6e3] },
+    saturn: { R: 60268, zoom: [5e5, 9e5] },
+    uranus: { R: 25559, zoom: [2e5, 3.4e5] },
+    neptune: { R: 24764, zoom: [2e5, 3.4e5] }
+  };
+  // How far east (degrees) the measured longitudes sit in the app's frame.
+  // They are Voyager 2's: it was over 302 W of Uranus at 18:00 UT on 24 Jan
+  // 1986, and 167.7 W of Neptune at 03:56 on 25 Aug 1989.
+  // Uranus: carried to today with the spin timed from its aurora by Hubble,
+  // 17.247864 h (Lamy et al. 2025), good to about 5 degrees.
+  // Neptune: with Voyager's 16.11 h, which has long since lost count of the
+  // turns: the tilt is right, the side it leans to today is not known.
+  let fieldShift = function fieldShift(key, date) {
+    const d = (date.getTime() - Date.UTC(2000, 0, 1, 12)) / 864e5;
+    if (key === "uranus") return -134.13 + (501.1600928 - 8640 / 17.247864) * (d + 5089.75);
+    if (key === "neptune") return 12.32 + 253.18 - 249.978 + (536.3128492 - 541.1397757) * d;
+    return 0;
+  };
+  // The newest records of a long NOAA list, without the rest of its 2 MB.
+  let swpcHead = async function swpcHead(path, bytes) {
+    const ctl = new AbortController();
+    const r = await fetch(SWPC + path, { cache: "no-store", signal: ctl.signal });
+    if (!r.ok) throw new Error("Solar wind: " + r.status);
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    let s = "";
+    while (s.length < bytes) {
+      const { done, value } = await rd.read();
+      if (done) break;
+      s += dec.decode(value, { stream: true });
+    }
+    ctl.abort();
+    const end = s.lastIndexOf("}");
+    return JSON.parse(s.slice(0, end + 1).replace(/^\s*\[?/, "[") + "]");
+  };
+  let FIELD_GLOW_FRAG = `
+precision highp float;
+uniform vec3 uCam; // in Earth's own frame, in Earth radii
+uniform vec3 uDip; // north end of the magnetic axis
+uniform float uSteps;
+varying vec3 vP;
+${LOG_FRAG}
+float hsh(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float g2(float x) { return exp(-x * x); }
+void main() {
+  vec3 rd = normalize(vP - uCam);
+  float b = dot(uCam, rd), cc = dot(uCam, uCam), h = b * b - cc + 49.0, j = hsh(gl_FragCoord.xy);
+  vec3 col = vec3(0.0);
+  if (h > 0.0) {
+    h = sqrt(h);
+    float t0 = max(-b - h, 0.0), t1 = -b + h, e = b * b - cc + 1.0;
+    if (e > 0.0 && -b - sqrt(e) > 0.0) t1 = min(t1, -b - sqrt(e));
+    float dt = (t1 - t0) / uSteps, si = 0.0, so = 0.0;
+    for (float i = 0.0; i < 48.0; i++) {
+      if (i >= uSteps || dt <= 0.0) break;
+      vec3 p = uCam + rd * (t0 + (i + j) * dt);
+      float r = length(p), sl = dot(p, uDip) / r, L = r / max(1.0 - sl * sl, 0.02), la = asin(clamp(abs(sl), 0.0, 1.0));
+      si += g2((L - 1.6) / (L < 1.6 ? 0.25 : 0.5)) * g2(la / 0.4);
+      so += g2((L - 4.6) / (L < 4.6 ? 1.0 : 1.3)) * g2(la / 0.6);
+    }
+    col = vec3(1.0, 0.45, 0.35) * (1.0 - exp(-si * dt * 0.5)) * 0.32 + vec3(0.28, 0.45, 1.0) * (1.0 - exp(-so * dt * 0.16)) * 0.34;
+  }
+  col += (j - 0.5) / 255.0;
+  gl_FragColor = vec4(max(col, 0.0), 1.0);
+  logFrag();
+}`;
+  let PlanetFields = {
+    data: null, wind: null, edge: null, _g: {},
+    init(S) {
+      this.world = S.world;
+    },
+    async _load() {
+      if (this._busy) return;
+      this._busy = true;
+      try {
+        const r = await fetch("data/planet_fields.json?v=142");
+        if (!r.ok) throw new Error("The planets' field lines did not load");
+        this.data = await r.json();
+      } catch (err) {
+        note(err);
+        setTimeout(() => { this._busy = false; }, 6e4);
+      }
+    },
+    // The solar wind at L1 over the last ten minutes, every five.
+    async _wind() {
+      if (this._windAt && Date.now() - this._windAt < 3e5) return;
+      this._windAt = Date.now();
+      try {
+        const [w, m] = await Promise.all([swpcHead("/json/rtsw/rtsw_wind_1m.json", 24e3), swpcHead("/json/rtsw/rtsw_mag_1m.json", 24e3)]);
+        const mid = (rows, k) => {
+          const v = rows.filter((x) => x.active && Number.isFinite(x[k]) && Date.now() - Date.parse(x.time_tag + "Z") < 18e5).slice(0, 10).map((x) => x[k]).sort((a, b) => a - b);
+          return v.length ? v[v.length >> 1] : null;
+        };
+        const v = mid(w, "proton_speed"), n = mid(w, "proton_density"), bz = mid(m, "bz_gsm");
+        this.wind = v && n && bz !== null ? { v, n, bz, at: Date.now() } : null;
+      } catch (err) {
+        if (this.wind && Date.now() - this.wind.at > 18e5) this.wind = null;
+      }
+      this.edge = null;
+      if (!this.wind) return;
+      const W = this.wind, P = 1.6726e-6 * W.n * W.v * W.v;
+      this.edge = {
+        r0: (10.22 + 1.29 * Math.tanh(0.184 * (W.bz + 8.14))) * Math.pow(P, -1 / 6.6),
+        al: (0.58 - 0.007 * W.bz) * (1 + 0.024 * Math.log(P))
+      };
+      const c = this._g.earth && this._g.earth.cage;
+      if (c) c.setPaths(this._cage(this.edge.r0, this.edge.al, 24));
+    },
+    // A cage on the surface r = r0 (2 / (1 + cos t))^al, the Sun along +x.
+    _cage(r0, al, far) {
+      const at = (t, o) => {
+        const r = r0 * Math.pow(2 / (1 + Math.cos(t)), al);
+        return [r * Math.cos(t), r * Math.sin(t) * Math.cos(o), r * Math.sin(t) * Math.sin(o)];
+      };
+      let end = 0.1;
+      while (end < 2.7 && at(end, 0)[0] > -far) end += 0.02;
+      const color = [1, 0.62, 0.36], out = [];
+      for (let k = 0; k < 12; k++) {
+        const pts = [];
+        for (let i = 0; i <= 48; i++) pts.push(at(end * i / 48, k * Math.PI / 6));
+        out.push({ pts, color, alpha: (j, N) => 0.9 * (1 - j / N) });
+      }
+      for (let t = 0.35; t < end; t += 0.35) {
+        const pts = [];
+        for (let i = 0; i <= 72; i++) pts.push(at(t, i * Math.PI / 36));
+        out.push({ pts, color, alpha: () => 0.9 * (1 - t / end) });
+      }
+      return out;
+    },
+    _build(key) {
+      const D = this.data[key], R = FIELD_CFG[key].R, g = new Group(), paths = [];
+      g.matrixAutoUpdate = false;
+      if (D.loops) for (const l of D.loops) paths.push({ pts: magSmooth(l), color: [0.5, 0.85, 1], alpha: () => 0.8 });
+      else {
+        D.shells.forEach((L, i) => {
+          for (const l of L) paths.push({ pts: magSmooth(l), color: [0.45, 0.66, 1], alpha: () => [0.85, 0.7, 0.55, 0.45][i] });
+        });
+        for (const l of D.open) paths.push({ pts: magSmooth(l), color: [0.5, 0.68, 1], alpha: (j, N) => 0.6 * (1 - j / N) });
+        // The magnetic axis, sticking out at both ends.
+        for (const s of [1, -1]) paths.push({ pts: [1, 1.2, 1.4, 1.6, 1.8].map((k) => D.axis.map((v) => v * k * s)), color: [1, 0.8, 0.35], alpha: (j, N) => 1 - 0.8 * j / N });
+      }
+      g.lines = makePathMesh(paths, 1.6, 0.55, [R * 0.02, R * 0.25]);
+      g.lines.renderOrder = 5;
+      g.add(g.lines);
+      if (key === "earth" || key === "mercury") {
+        // Mercury's: its average edge (Winslow et al. 2013), no wind monitor there.
+        g.cage = makePathMesh(key === "mercury" ? this._cage(1.45, 0.5, 5) : this.edge ? this._cage(this.edge.r0, this.edge.al, 24) : [{ pts: [[0, 0, 0], [0, 0, 1]], color: [0, 0, 0] }], 1.6, 0.3, [R * 0.1, R]);
+        g.cage.renderOrder = 5;
+        g.cage.matrixAutoUpdate = false;
+        this.world.add(g.cage);
+      }
+      if (key === "earth") {
+        const m = new ShaderMaterial({
+          uniforms: { uCam: { value: new Vector3() }, uDip: { value: new Vector3(...D.axis) }, uSteps: { value: 32 }, logDepthBufFC: { value: 1 } },
+          vertexShader: `varying vec3 vP;\n${LOG_VERT}\nvoid main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); logVert(); }`,
+          fragmentShader: FIELD_GLOW_FRAG, transparent: true, depthWrite: false, depthTest: false, side: BackSide, blending: AdditiveBlending
+        });
+        materials.push(m);
+        g.glow = new Mesh(magBox(7.2), m);
+        g.glow.frustumCulled = false;
+        g.glow.renderOrder = 4;
+        g.add(g.glow);
+      }
+      this.world.add(g);
+      return this._g[key] = g;
+    },
+    update(sky2, settings, camera2, rig2) {
+      for (const k in this._g) {
+        this._g[k].visible = false;
+        if (this._g[k].cage) this._g[k].cage.visible = false;
+      }
+      const key = rig2 && rig2.body, C = FIELD_CFG[key];
+      if (!settings.showFields || !C) return;
+      const E = key === "earth", pb = !E && planetBodies[key];
+      if (!E && !(pb && pb.placed)) return;
+      if (!this.data) {
+        this._load();
+        return;
+      }
+      if (E) this._wind();
+      const g = this._g[key] || this._build(key);
+      g.visible = true;
+      if (E) {
+        earth.group.updateMatrixWorld();
+        g.matrix.copy(earth.group.matrixWorld);
+      } else {
+        const r = pb.rot.elements;
+        g.matrix.set(r[0], r[3], r[6], 0, r[1], r[4], r[7], 0, r[2], r[5], r[8], 0, 0, 0, 0, 1);
+        const a = fieldShift(key, sky2.date) % 360 * Math.PI / 180;
+        if (a) g.matrix.multiply(new Matrix4().makeRotationY(a));
+        g.matrix.setPosition(pb.pos.x, pb.pos.y, pb.pos.z);
+      }
+      if (g.glow) {
+        const u = g.glow.material.uniforms;
+        u.uCam.value.copy(camera2.position).applyMatrix4(g.matrix.clone().invert()).multiplyScalar(1 / C.R);
+        u.uSteps.value = [16, 24, 32, 44][clamp2(settings.quality | 0, 0, 3)];
+      }
+      g.matrix.scale(new Vector3(C.R, C.R, C.R));
+      g.matrixWorldNeedsUpdate = true;
+      // The cage follows the Sun, not the turning planet. The live one only
+      // while the clock shows now.
+      if (g.cage && (E ? this.edge && Math.abs(sky2.date.getTime() - Date.now()) < 36e5 : true)) {
+        const at = E ? new Vector3() : pb.pos.clone();
+        const x = sky2.sunDir.clone().multiplyScalar(sky2.sunDistKm).sub(at).normalize();
+        const up = new Vector3(0, 1, 0).applyMatrix4(new Matrix4().extractRotation(g.matrix));
+        const z = new Vector3().crossVectors(x, up).normalize(), y = new Vector3().crossVectors(z, x);
+        // Mercury's field is centred 0.2 radii north of its middle.
+        if (!E) at.addScaledVector(up, 0.196 * C.R);
+        g.cage.matrix.makeBasis(x, y, z).scale(new Vector3(C.R, C.R, C.R)).setPosition(at.x, at.y, at.z);
+        g.cage.matrixWorldNeedsUpdate = true;
+        g.cage.visible = true;
+      }
+    },
+    note(body) {
+      if (!this.data || !FIELD_CFG[body]) return null;
+      const g = this._g.earth;
+      return {
+        mercury: "Mercury's weak magnetic field, measured by MESSENGER. Orange: its average edge against the solar wind",
+        earth: this.edge && g && g.cage && g.cage.visible ? `Earth's magnetic field and radiation belts (glow: a model). Orange: the edge where the solar wind stops it, ${Math.round(this.edge.r0)} Earth radii out right now` : "Earth's magnetic field and radiation belts (glow: a model)",
+        mars: "Mars lost its global magnetic field long ago. These loops come from magnetized rock in its old crust, measured by Mars Global Surveyor and MAVEN",
+        saturn: "Saturn's magnetic field, measured by Cassini. It lines up almost exactly with the planet's spin",
+        uranus: "Uranus's tilted magnetic field, measured by Voyager 2 and turned to today with Hubble's timing of its spin. Gold: magnetic axis",
+        neptune: "Neptune's tilted magnetic field, measured by Voyager 2 in 1989. Which way it leans today isn't known. Gold: magnetic axis"
+      }[body];
+    }
+  };
+  SB_INIT.push((S) => PlanetFields.init(S));
+  SB_UPDATE.push((sky2, settings, camera2, rig2) => PlanetFields.update(sky2, settings, camera2, rig2));
