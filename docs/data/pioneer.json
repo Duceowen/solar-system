@@ -1,0 +1,485 @@
+{
+ "moon": {
+  "places": [
+   {
+    "id": "tranquility",
+    "lat": 0.674,
+    "lon": 23.473,
+    "alt": 700,
+    "name": "Sea of Tranquility",
+    "kind": "Apollo 11 landing site, 1969",
+    "b": [
+     "Neil Armstrong and Buzz Aldrin landed here on July 20, 1969. They were the first people to walk on another world.",
+     "This sea has never held water. It is a huge plain of lava that turned to rock billions of years ago.",
+     "There is no air. Without a spacesuit you would pass out in about 15 seconds.",
+     "The crew brought home 21.5 kg of rock and dust. It showed that the Moon was once so hot that much of it was melted.",
+     "Margaret Hamilton led the team that wrote the flight computer's software. She was 32 when it landed people on the Moon."
+    ],
+    "src": "NASA, MIT"
+   },
+   {
+    "id": "hadley",
+    "lat": 26.132,
+    "lon": 3.634,
+    "alt": 500,
+    "name": "Hadley Rille",
+    "kind": "Apollo 15 landing site, 1971",
+    "b": [
+     "A winding canyon about 370 m deep. A river of lava probably carved it.",
+     "Dave Scott dropped a hammer and a feather here. With no air to slow the feather, they hit the ground together.",
+     "In sunlight the ground can reach about 120 °C. At night it drops to about -130 °C.",
+     "The crew found the Genesis Rock, a piece of the Moon's first crust. It is more than 4 billion years old.",
+     "Geologist Lee Silver took the crew into the desert to practise reading rocks. Then they drove the first car on the Moon."
+    ],
+    "src": "NASA, LROC"
+   },
+   {
+    "id": "taurus",
+    "lat": 20.191,
+    "lon": 30.772,
+    "alt": 500,
+    "name": "Taurus-Littrow valley",
+    "kind": "Apollo 17 landing site, 1972",
+    "b": [
+     "A valley deeper than the Grand Canyon, with mountains on both sides. The last Apollo crew spent three days here.",
+     "When a fender broke off their Moon car, the crew made a new one from paper maps, tape and clamps.",
+     "Moon dust is as sharp as broken glass. It scratches visors, wears out suits and gave one astronaut a kind of hay fever.",
+     "They found orange soil: tiny glass beads from a fountain of lava that erupted about 3.5 billion years ago.",
+     "Harrison Schmitt was a geologist, and the first scientist to walk on the Moon. His love of rocks took him there."
+    ],
+    "src": "NASA, USGS"
+   },
+   {
+    "id": "tycho",
+    "lat": -43.31,
+    "lon": -11.36,
+    "alt": 900,
+    "name": "Tycho",
+    "kind": "Young impact crater, 85 km wide",
+    "b": [
+     "A space rock hit here about 108 million years ago, while dinosaurs lived on Earth.",
+     "The crash threw bright streaks across the Moon, up to 1,500 km long. You can see them with binoculars at full Moon.",
+     "Space rocks still hit the Moon, and no air burns them up. Even a tiny grain hits faster than a bullet.",
+     "Scientists count the small craters on a surface to tell its age. More craters means older ground.",
+     "The robot Surveyor 7 landed near the rim in 1968. Robots like it checked the ground before people came."
+    ],
+    "src": "NASA, LROC"
+   },
+   {
+    "id": "aristarchus",
+    "lat": 23.7,
+    "lon": -47.4,
+    "alt": 700,
+    "name": "Aristarchus",
+    "kind": "The brightest big crater",
+    "b": [
+     "This crater is almost twice as bright as most of the Moon. You can spot it from Earth.",
+     "People have reported strange glows here more than 100 times. Nobody knows for sure what they saw.",
+     "The Sun can throw out storms of deadly radiation. One struck in August 1972, between two Apollo missions. Nobody was on the Moon.",
+     "A spacecraft called Lunar Prospector found radon gas leaking out here, so the Moon is not completely quiet inside.",
+     "It is named after Aristarchus. About 2,300 years ago he worked out that the Earth goes round the Sun. Few believed him."
+    ],
+    "src": "NASA, LROC"
+   },
+   {
+    "id": "marius",
+    "lat": 14.09,
+    "lon": -56.77,
+    "alt": 500,
+    "name": "Marius Hills pit",
+    "kind": "A hole into the underground",
+    "b": [
+     "A hole about 50 m wide and 40 m deep. It may open into a lava tube, a tunnel left behind by flowing lava.",
+     "Japan's Kaguya spacecraft discovered it in 2009, hiding among old volcanoes.",
+     "The edge could crumble under your boots. Even in the Moon's weak gravity, a 40 m fall could kill you.",
+     "In 2024, radar data showed that another Moon pit really does lead into a cave.",
+     "Rock overhead blocks radiation, tiny meteorites, heat and cold. The first Moon town might be underground. Would you design it?"
+    ],
+    "src": "JAXA, LROC, ESA"
+   },
+   {
+    "id": "shackleton",
+    "lat": -89.67,
+    "lon": 129.78,
+    "alt": 900,
+    "name": "Shackleton",
+    "kind": "Crater at the south pole",
+    "b": [
+     "The south pole sits on the rim of this crater. It is 21 km wide and 4.2 km deep.",
+     "Some peaks on the rim are in sunlight 80 to 90% of the time. The crater floor never sees the Sun.",
+     "The floor stays at about -183 °C. Metal can turn brittle, batteries die and you cannot see your own feet.",
+     "In 2009 NASA crashed a rocket into Cabeus, another dark crater near here, and found water ice. Shackleton may have some too.",
+     "It is named after explorer Ernest Shackleton. Ice crushed his ship Endurance, but he got all of its crew home alive."
+    ],
+    "src": "NASA, LROC"
+   },
+   {
+    "id": "shivshakti",
+    "lat": -69.373,
+    "lon": 32.319,
+    "alt": 700,
+    "name": "Shiv Shakti Point",
+    "kind": "Chandrayaan-3 landing site, 2023",
+    "b": [
+     "India's Vikram lander touched down here on August 23, 2023. No one had landed softly so close to the south pole before.",
+     "The surface was about 70 °C. Only 8 cm down, it was about -10 °C. Moon soil is a superb blanket.",
+     "Landing is one of the most dangerous parts of any trip. India's lander before this one crashed in 2019.",
+     "The rover Pragyan found sulphur, and rocks that fit the idea that an ocean of melted rock once covered the Moon.",
+     "The team studied every mistake from the crash, fixed them and tried again. That is how pioneers work."
+    ],
+    "src": "ISRO"
+   },
+   {
+    "id": "vonkarman",
+    "lat": -45.444,
+    "lon": 177.599,
+    "alt": 900,
+    "name": "Von Kármán crater",
+    "kind": "Chang'e 4 landing site, 2019",
+    "b": [
+     "China's Chang'e 4 landed here on January 3, 2019. It was the first landing on the far side of the Moon.",
+     "A cotton seed sprouted inside the lander. It was the first plant to sprout on the Moon.",
+     "The Moon blocks every radio signal from Earth. You need a relay satellite, or you are on your own.",
+     "Night lasts about two weeks and is bitterly cold. The little plant died in it, so farms here will need heat.",
+     "The far side is shielded from Earth's radio noise. Astronomers dream of building a giant radio telescope here."
+    ],
+    "src": "CNSA, The Planetary Society"
+   },
+   {
+    "id": "change5",
+    "lat": 43.06,
+    "lon": -51.92,
+    "alt": 700,
+    "name": "Northern Ocean of Storms",
+    "kind": "Chang'e 5 landing site, 2020",
+    "b": [
+     "China's Chang'e 5 landed here in December 2020. It brought home 1.7 kg of Moon rock and dust, the first new samples in 44 years.",
+     "The rocks are about 2 billion years old. They are the youngest lava rocks from the Moon ever dated in a lab.",
+     "The lander was not built to survive the bitterly cold night. It had about two days to collect its samples and launch them.",
+     "Volcanoes erupted here much later than scientists expected. We still want to know what kept the Moon hot for so long.",
+     "At 24, Zhou Chengyu was in charge of the rocket's connector system for this mission. Her teammates called her Big Sister."
+    ],
+    "src": "CNSA, Chinese Academy of Sciences"
+   },
+   {
+    "id": "change6",
+    "lat": -41.63,
+    "lon": -153.98,
+    "alt": 900,
+    "name": "Apollo basin",
+    "kind": "Chang'e 6 landing site, 2024",
+    "b": [
+     "China's Chang'e 6 landed here in June 2024. It brought back almost 2 kg of rock and dust, the first samples ever from the far side.",
+     "This crater is about 500 km wide. It is named after the Apollo missions, which never landed on this side of the Moon.",
+     "A small rocket had to lift the samples off the Moon by itself. If it had failed, nobody could have come to fix it.",
+     "Volcanoes erupted here about 2.8 billion years ago. Scientists want to know why this side has so few plains of lava.",
+     "The mission carried science tools from France, Italy and the European Space Agency, and a tiny satellite from Pakistan."
+    ],
+    "src": "CNSA, Chinese Academy of Sciences"
+   },
+   {
+    "id": "luna9",
+    "lat": 7.13,
+    "lon": -64.37,
+    "alt": 900,
+    "name": "Ocean of Storms",
+    "kind": "Luna 9 landing site, 1966",
+    "b": [
+     "The Soviet robot Luna 9 made the first soft landing on the Moon here, on February 3, 1966.",
+     "It sent the first photos ever taken from the surface of another world.",
+     "Before this, some scientists feared that deep dust would swallow a lander whole.",
+     "Luna 9 did not sink. The ground was firm enough to stand on, so people could follow.",
+     "Eleven Soviet attempts at a soft landing failed before this one worked. The engineers kept trying."
+    ],
+    "src": "NASA, Roscosmos"
+   }
+  ],
+  "missions": [
+   {
+    "id": "storm",
+    "title": "Storm shelter",
+    "ask": "A solar storm is coming! Find a place where thick rock could protect your crew.",
+    "hint": "Look for a way to get underground.",
+    "win": "Yes! Tens of metres of rock would block radiation, tiny meteorites, heat and cold.",
+    "ok": [
+     "marius"
+    ]
+   },
+   {
+    "id": "base",
+    "title": "Power and water",
+    "ask": "Pick a base with sunlight most of the time, and perhaps ice close by.",
+    "hint": "At a pole, the Sun skims round the horizon and never climbs high.",
+    "win": "Yes! Put solar panels on the sunny rim and look for ice in the dark. NASA wants to land people in this region.",
+    "ok": [
+     "shackleton"
+    ]
+   },
+   {
+    "id": "radio",
+    "title": "Phone home",
+    "ask": "Find a landing site that can never call the Earth directly.",
+    "hint": "Think about which side of the Moon we never see.",
+    "win": "Yes! The whole Moon is in the way. China's landers here called home through a relay satellite.",
+    "ok": [
+     "vonkarman",
+     "change6"
+    ]
+   },
+   {
+    "id": "glass",
+    "title": "Fire fountain",
+    "ask": "Collect glass beads that were made in a fountain of lava.",
+    "hint": "The soil there is a surprising colour.",
+    "win": "Yes! The orange soil of Apollo 17 is volcanic glass, about 3.5 billion years old.",
+    "ok": [
+     "taurus"
+    ]
+   },
+   {
+    "id": "dino",
+    "title": "Dinosaur days",
+    "ask": "Find the crater that was made while dinosaurs lived on Earth.",
+    "hint": "Young craters have bright streaks around them.",
+    "win": "Yes! Tycho is about 108 million years old. For the Moon, that is young.",
+    "ok": [
+     "tycho"
+    ]
+   }
+  ]
+ },
+ "mars": {
+  "places": [
+   {
+    "id": "olympus",
+    "lat": 18.65,
+    "lon": -133.8,
+    "alt": 1100,
+    "name": "Olympus Mons",
+    "kind": "The tallest volcano we know",
+    "b": [
+     "This volcano is about 21 km high and 600 km wide. That is about two and a half times the height of Mount Everest.",
+     "It slopes so gently that from the top you could not see the bottom. The edge is beyond the horizon.",
+     "Mars's air is less than 1% as thick as Earth's, and nearly all carbon dioxide. At the top there is almost none.",
+     "Some of its lava may be only about 2 million years old. The volcano might be sleeping, not dead.",
+     "Nobody has ever climbed it. The first team will need to walk for days in spacesuits. Would you join?"
+    ],
+    "src": "NASA, ESA"
+   },
+   {
+    "id": "valles",
+    "lat": -13.9,
+    "lon": -59.2,
+    "alt": 2600,
+    "name": "Valles Marineris",
+    "kind": "The biggest canyon on Mars",
+    "b": [
+     "A system of canyons more than 4,000 km long and up to 7 km deep. It stretches almost a quarter of the way round Mars.",
+     "It is named after Mariner 9, the spacecraft that discovered it in 1971.",
+     "Whole cliffs have collapsed here in giant landslides. Never camp below a wall 7 km high.",
+     "Water did not dig most of it. The crust stretched and cracked, and landslides made the cracks wider.",
+     "Mariner 9 arrived during a dust storm that hid the whole planet. The team waited for weeks, and then saw all this."
+    ],
+    "src": "NASA, ESA"
+   },
+   {
+    "id": "gale",
+    "lat": -4.59,
+    "lon": 137.44,
+    "alt": 400,
+    "name": "Gale crater",
+    "kind": "Curiosity landing site, 2012",
+    "b": [
+     "A crater 154 km wide with a mountain of layers inside. The Curiosity rover landed here in August 2012.",
+     "A flying crane lowered the car-sized rover to the ground on ropes, and then flew away.",
+     "Radiation from space reaches the ground. Each day here is like having about 30 chest X-rays.",
+     "Billions of years ago there was a lake here. Its water had what tiny living things would need.",
+     "Clara Ma was 12 when she won the contest to name the rover. She signed her name on it before launch."
+    ],
+    "src": "NASA/JPL-Caltech"
+   },
+   {
+    "id": "jezero",
+    "lat": 18.44,
+    "lon": 77.45,
+    "alt": 300,
+    "name": "Jezero crater",
+    "kind": "Perseverance landing site, 2021",
+    "b": [
+     "A river once flowed into a lake here and left a fan of mud, called a delta. The Perseverance rover landed in 2021.",
+     "The small helicopter Ingenuity made the first powered flight on another planet here. Five flights were planned. It made 72.",
+     "Nights can be colder than -80 °C. A broken heater could be as deadly as a leaking suit.",
+     "In 2024 the rover found a spotted rock. Tiny living things could have made the spots, but so could chemistry. We need to check.",
+     "Two school students, Alexander Mather and Vaneeza Rupani, came up with the names Perseverance and Ingenuity."
+    ],
+    "src": "NASA/JPL-Caltech"
+   },
+   {
+    "id": "utopia",
+    "lat": 25.066,
+    "lon": 109.925,
+    "alt": 600,
+    "name": "Utopia Planitia",
+    "kind": "Zhurong landing site, 2021",
+    "b": [
+     "China's Zhurong rover landed on this plain in May 2021. China became the second country to drive a rover on Mars.",
+     "Zhurong put a small camera on the ground, backed away and took a group photo with its lander.",
+     "The rover went to sleep in May 2022 to get through the winter, and never woke up. Dust probably covered its solar panels.",
+     "Its radar found sloping layers of sand about 10 m down. They look like buried beaches, so there may once have been an ocean here.",
+     "Zhurong is a fire god in Chinese legends. The name was chosen after a public vote."
+    ],
+    "src": "CNSA, UC Berkeley"
+   },
+   {
+    "id": "chryse",
+    "lat": 22.697,
+    "lon": -47.95,
+    "alt": 600,
+    "name": "Chryse Planitia",
+    "kind": "Viking 1 landing site, 1976",
+    "b": [
+     "Viking 1 landed on this plain on July 20, 1976. It sent the first colour photo from the surface of Mars.",
+     "It was built to last 90 days. It worked for more than six years.",
+     "Radio calls take minutes, so nobody can steer a landing from Earth. Viking just missed a boulder about 2 m wide.",
+     "Viking looked for life in the soil and got a puzzling answer. Most scientists now think it was chemistry, not life.",
+     "Viking landed exactly seven years after the first people walked on the Moon. Big dreams often come in steps."
+    ],
+    "src": "NASA/JPL-Caltech"
+   },
+   {
+    "id": "meridiani",
+    "lat": -1.946,
+    "lon": -5.527,
+    "alt": 500,
+    "name": "Meridiani Planum",
+    "kind": "Opportunity landing site, 2004",
+    "b": [
+     "The Opportunity rover landed here in January 2004 and bounced into a small crater, like a hole in one.",
+     "It was planned to work for 90 days. It explored for more than 14 years and drove 45.16 km, longer than a marathon.",
+     "In 2018 a dust storm covered all of Mars and turned day into night. Without sunlight, Opportunity ran out of power.",
+     "It found small round stones, nicknamed blueberries. They formed in water, so Mars was once wet here.",
+     "Sofi Collis was 9 when she named the rovers Spirit and Opportunity. She had lived in an orphanage and dreamed of flying."
+    ],
+    "src": "NASA/JPL-Caltech"
+   },
+   {
+    "id": "hellas",
+    "lat": -42.4,
+    "lon": 70.5,
+    "alt": 2200,
+    "name": "Hellas Planitia",
+    "kind": "A giant impact basin",
+    "b": [
+     "A huge space rock made this basin about 4 billion years ago. It is 2,300 km wide and holds the lowest ground on Mars.",
+     "The air at the bottom is about twice as thick as average for Mars. It is still far too thin to breathe.",
+     "Big dust storms often start here. They can hide the Sun for weeks and cover your solar panels.",
+     "Radar found glaciers buried under rock on its eastern side. That is water ice, saved from drying out.",
+     "Thicker air and buried ice could help a future base. What else would your crew need to survive?"
+    ],
+    "src": "NASA, ESA"
+   },
+   {
+    "id": "elysium",
+    "lat": 4.502,
+    "lon": 135.623,
+    "alt": 600,
+    "name": "Elysium Planitia",
+    "kind": "InSight landing site, 2018",
+    "b": [
+     "The InSight lander put its ear to the ground here. It listened to the inside of Mars for four years.",
+     "It felt more than 1,300 marsquakes. The biggest, in May 2022, was magnitude 4.7.",
+     "Dust slowly buried its solar panels, and in December 2022 the power ran out. Dust is a slow, quiet danger.",
+     "Quakes work like an X-ray of a planet. They showed that Mars has a big core of mostly melted metal.",
+     "InSight carried the names of more than 2 million people on tiny chips. They are still there."
+    ],
+    "src": "NASA/JPL-Caltech"
+   },
+   {
+    "id": "arctic",
+    "lat": 68.22,
+    "lon": -125.75,
+    "alt": 700,
+    "name": "Vastitas Borealis",
+    "kind": "Phoenix landing site, 2008",
+    "b": [
+     "The Phoenix lander touched down on these northern plains in May 2008 to dig for ice.",
+     "White lumps in its trench vanished within four days. They were ice, turning straight into gas.",
+     "The soil contains salts called perchlorates, which are harmful to eat. Space farmers must clean the soil first.",
+     "Water ice lies just a few centimetres down. Phoenix also saw snow falling from the clouds.",
+     "Phoenix was built from parts of a cancelled mission. Like the bird in the legend, it got a second life."
+    ],
+    "src": "NASA/JPL-Caltech, University of Arizona"
+   },
+   {
+    "id": "northpole",
+    "lat": 86,
+    "lon": 0,
+    "alt": 1500,
+    "name": "Planum Boreum",
+    "kind": "The north polar ice cap",
+    "b": [
+     "A cap of water ice about 1,000 km wide and up to about 3 km thick.",
+     "In winter it gets so cold that the air itself freezes, and covers the cap with dry ice.",
+     "Ice and dust crash down the cliffs in avalanches. A spacecraft photographed four at once in 2008.",
+     "The ice has layers, like the rings of a tree. They record how the climate of Mars has changed.",
+     "Water can become drink, air to breathe and rocket fuel. Learning to use it is a job for future engineers."
+    ],
+    "src": "NASA, ESA"
+   }
+  ],
+  "missions": [
+   {
+    "id": "air",
+    "title": "Thick air wanted",
+    "ask": "Parachutes need air to slow you down. Find the place with the thickest air.",
+    "hint": "The lower you go, the more air is above you.",
+    "win": "Yes! At the bottom of Hellas the air is about twice as thick as average for Mars.",
+    "ok": [
+     "hellas"
+    ]
+   },
+   {
+    "id": "water",
+    "title": "Find water",
+    "ask": "Your crew is thirsty. Find a place with a lot of water ice.",
+    "hint": "Look near the north pole, or in a basin with buried glaciers.",
+    "win": "Yes! There is water ice here. Melt it and clean it before you drink it.",
+    "ok": [
+     "northpole",
+     "arctic",
+     "hellas"
+    ]
+   },
+   {
+    "id": "life",
+    "title": "Signs of life?",
+    "ask": "Go where a helicopter flew over an old river delta, and a rover found a spotted rock.",
+    "hint": "The rover there has six wheels and a name that means never giving up.",
+    "win": "Yes! The rock might hold a sign of ancient life. Scientists want to study it on Earth to be sure.",
+    "ok": [
+     "jezero"
+    ]
+   },
+   {
+    "id": "quake",
+    "title": "Listen inside",
+    "ask": "Find the place where a lander listened to marsquakes.",
+    "hint": "It landed in 2018 on a flat plain near the equator.",
+    "win": "Yes! InSight used quakes to look deep inside Mars.",
+    "ok": [
+     "elysium"
+    ]
+   },
+   {
+    "id": "cliffs",
+    "title": "Read the walls",
+    "ask": "Layers of rock tell a planet's story. Find the canyon with walls up to 7 km high.",
+    "hint": "Look for a long, dark scar near the equator.",
+    "win": "Yes! In a canyon, the deeper layers are usually the older ones. You just read rocks like a geologist.",
+    "ok": [
+     "valles"
+    ]
+   }
+  ]
+ }
+}

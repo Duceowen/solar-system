@@ -34,7 +34,7 @@
       "tier": 2, "color": [0.75, 0.9, 1.0],
       "info": "Launched in 2006. It flew past Jupiter in 2007, took the first close-up pictures of Pluto and Charon in July 2015, and flew past the Kuiper Belt object Arrokoth on New Year's Day 2019.",
       "status": "",
-      "model": null,
+      "model": "newhorizons",
       "tour": { "safeRadius_km": 0.01, "viewDistance_km": 20000, "viewDir": { "from": "sun", "elev": 20 } },
       "show": { "marker": null, "path": { "near": "earth", "minKm": 2000000 } },
       "focus": 38
@@ -59,7 +59,7 @@
       "tier": 2, "color": [0.7, 1.0, 0.8],
       "info": "NASA's mission to Jupiter's moon Europa, which hides a salty ocean under its ice. Launched 2024-10-14; Mars flyby 2025-03-01; Earth flyby 2026-12-03; arrives at Jupiter 2030-04-11, then flies past Europa dozens of times.",
       "status": "On its way to Jupiter.",
-      "model": null,
+      "model": "clipper",
       "tour": { "safeRadius_km": 0.035, "viewDistance_km": 20000, "viewDir": { "from": "sun", "elev": 20 } },
       "show": { "marker": null, "path": { "near": "earth", "minKm": 2000000 } },
       "focus": 40
@@ -71,7 +71,7 @@
       "tier": 2, "color": [0.8, 0.85, 1.0],
       "info": "ESA's JUpiter ICy moons Explorer, launched 2023-04-14. It will study Ganymede, Callisto and Europa, and end up orbiting Ganymede. Earth flyby 2026-09-28; next Earth flyby January 2029; Jupiter arrival July 2031.",
       "status": "On its way to Jupiter.",
-      "model": null,
+      "model": "juice",
       "tour": { "safeRadius_km": 0.03, "viewDistance_km": 20000, "viewDir": { "from": "sun", "elev": 20 } },
       "show": { "marker": null, "path": { "near": "earth", "minKm": 2000000 } },
       "focus": 41
@@ -82,7 +82,7 @@
       "tier": 2, "color": [0.85, 0.9, 1.0],
       "info": "ESA's Mercury Planetary Orbiter, launched in 2018 together with Japan's Mio. It studies Mercury's surface, inside and magnetic field from orbit.",
       "status": "In Mercury orbit since November 2026. Its Japanese partner Mio separated on 2026-12-09 and is not in JPL Horizons yet.",
-      "model": null,
+      "model": "bepi",
       "tour": { "safeRadius_km": 0.02, "viewDistance_km": 300, "viewDir": { "from": "parentOut", "elev": 15 } },
       "show": { "marker": { "near": "mercury", "km": 25000000 }, "path": { "near": "mercury", "km": 2000000 } },
       "focus": 42
@@ -115,7 +115,7 @@
       "tier": 3, "color": [0.8, 0.85, 1.0],
       "info": "ESA's Euclid space telescope, launched on 2023-07-01. From near the Sun-Earth L2 point it maps billions of galaxies to study dark matter and dark energy.",
       "status": "",
-      "model": null,
+      "model": "euclid",
       "tour": { "safeRadius_km": 0.01, "viewDistance_km": 300000, "viewDir": { "from": "antiSun", "elev": 20 } },
       "show": { "marker": null, "path": { "near": "earth", "minKm": 100000, "km": 20000000 } },
       "focus": 45
@@ -126,7 +126,7 @@
       "tier": 3, "color": [1.0, 0.85, 0.6],
       "info": "The Solar and Heliospheric Observatory (ESA and NASA), launched in 1995. It watches the Sun from near the Sun-Earth L1 point, about 1.5 million km from Earth toward the Sun. People have found more than 5,000 comets in its pictures.",
       "status": "",
-      "model": null,
+      "model": "soho",
       "tour": { "safeRadius_km": 0.02, "viewDistance_km": 300000, "viewDir": { "from": "sun", "elev": 20 } },
       "show": { "marker": null, "path": { "near": "earth", "minKm": 100000, "km": 20000000 } },
       "focus": 46

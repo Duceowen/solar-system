@@ -560,6 +560,7 @@ uniform vec3 uCam;
 uniform float uReady;
 uniform float uMode; // 0 rock, 1 Venus clouds, 2 Venus radar, 3 rock in colour, 4 Mars
 uniform float uCloudLon;
+uniform float uLamp; // Mars: the explorer light (js/ui/pioneer.js)
 uniform sampler2D uDetail;
 uniform vec4 uDetailBox;
 uniform float uDetailOn;
@@ -887,6 +888,7 @@ void main() {
     col += albedo * vec3(1.0, 0.78, 0.62) * 0.035 * dusk;
     float day = smoothstep(-0.1, 0.25, muG);
     col += vec3(0.72, 0.5, 0.36) * pow(1.0 - mu, 3.0) * 0.05 * day;
+    col += albedo * uLamp * 1.05 * mu * (1.0 - smoothstep(-0.05, 0.12, muG));
   } else {
     // Bare rock, as on the Moon: Lommel-Seeliger with a little Lambert, and
     // a sharp terminator with no air to soften it.
@@ -1000,6 +1002,7 @@ void main() {
           uReady: { value: 0 },
           uMode: { value: 0 },
           uCloudLon: { value: 0 },
+          uLamp: { value: 0 },
           uDetail: { value: null },
           uDetailBox: { value: new Vector4(0, 0, 1, 1) },
           uDetailOn: { value: 0 },
@@ -1170,6 +1173,23 @@ void main() {
         // The big map built from tiles was replaced: build it again if wanted.
         this._baseHD = false;
       }
+    }
+    // The same without a blank moment (the tour): the new map is loaded first.
+    async softView(i) {
+      const v = this.cfg.views[i];
+      if (!v || i === this.view) return;
+      const same = v.map === this._map;
+      const t = same || !v.map ? null : await textureFromUrl(v.map);
+      if (!same && !t) return;
+      const old = this.mat.uniforms.uColor.value;
+      this.setView(i);
+      if (same) return;
+      this.mat.uniforms.uColor.value = polishTexture(t, true);
+      if (old && old !== t && !old.userData.shared) old.dispose();
+      this.mat.uniforms.uReady.value = 1;
+      this.ready = true;
+      this._mapWanted = false;
+      if (this.cfg.base && !this._baseHD && !v.ownMap) this._loadBaseHD();
     }
     _release() {
       this._dropHi();
@@ -1369,6 +1389,7 @@ void main() {
     }
     // In the same planet's system: the planet itself or one of its moons.
     _family(key) {
+      if (!key) return false;
       const home = this.cfg.parent || this.cfg.key;
       const pb = this.all && this.all[key];
       return key === home || !!(pb && pb.cfg.parent === home);
@@ -1387,7 +1408,7 @@ void main() {
         if (cfg.parent) {
           const par = this.parentBody;
           if (!par || !par.placed) return this._hide();
-          if (cfg.lazy && !(rig2 && this._family(rig2.body)) && (!camera2 || camera2.position.distanceTo(par.pos) > 6e7)) return this._hide();
+          if (cfg.lazy && !(rig2 && (this._family(rig2.body) || this._family(rig2.tourFrom))) && (!camera2 || camera2.position.distanceTo(par.pos) > 6e7)) return this._hide();
           this.pos.copy(par.pos).add(W.rel);
         }
         ({ pole, prime, deg, X, Y, Z } = W);
@@ -1399,7 +1420,7 @@ void main() {
         if (!par || !par.placed) return this._hide();
         // Moons of a far-off planet that is not being looked at: skip them
         // (there are dozens of Saturn's), so the rest of the view costs no more.
-        if (cfg.lazy && !(rig2 && this._family(rig2.body)) && (!camera2 || camera2.position.distanceTo(par.pos) > 6e7)) return this._hide();
+        if (cfg.lazy && !(rig2 && (this._family(rig2.body) || this._family(rig2.tourFrom))) && (!camera2 || camera2.position.distanceTo(par.pos) > 6e7)) return this._hide();
         const tl = new Date(date.getTime() - par.lightSec * 1e3);
         this._tl = tl;
         const st = cfg.state ? cfg.state(tl) : cfg.circ ? circState(cfg.circ, tl) : galileanState(tl)[cfg.moon];
@@ -1454,14 +1475,19 @@ void main() {
       // in its planet's system, or within a few million km of it.
       const dist = camera2 ? camera2.position.distanceTo(this.pos) : this.pos.length();
       const tanD = Math.tan(deg * Math.PI / 180);
-      const k = cfg.parent ? 1 : Math.max(1, dist * tanD / cfg.R);
-      const near = cfg.parent ? this._family(rig2.body) || dist < 3e7 : dist * tanD < cfg.R;
-      const on = settings.showPlanets3d !== false && (rig2.body === cfg.key || near);
+      // By default nothing is drawn bigger than it is: a point of light
+      // (Sky._dots) stands in until the true disc is more than a speck. The
+      // place a tour is leaving stays drawn too, with its moons.
+      const big = !!settings.bigPlanets, px = cfg.R / Math.max(1, dist) / pixelAngle(camera2);
+      const k = cfg.parent || !big ? 1 : Math.max(1, dist * tanD / cfg.R);
+      const fam = this._family(rig2.body) || this._family(rig2.tourFrom);
+      const near = cfg.parent ? fam || dist < 3e7 : big ? dist * tanD < cfg.R : px > 0.6;
+      const on = settings.showPlanets3d !== false && (rig2.body === cfg.key || rig2.tourFrom === cfg.key || near);
       this.visible = on;
       this.mesh.visible = on;
       const hz = cfg.haze;
       if (this.haze) this.haze.visible = on && (hz.onlyMode === void 0 || this.mat.uniforms.uMode.value === hz.onlyMode);
-      if (this.orbit) this.orbit.visible = on && settings.showOrbits !== false && this._family(rig2.body);
+      if (this.orbit) this.orbit.visible = on && settings.showOrbits !== false && fam;
       // Orbit lines fade out as the camera closes in on the body in focus,
       // and come back as it pulls out.
       if (this.orbit && this.orbit.visible) {
@@ -1497,7 +1523,7 @@ void main() {
         return;
       }
       this._offSince = 0;
-      if (this._mapWanted) this._loadMap();
+      if (this._mapWanted && (big || px > 2 || fam)) this._loadMap();
       if (cfg.tex) this._lod(dist);
       // Phobos and Deimos: their real shapes, the finer one only when close.
       if (cfg.shape && typeof mmShapeLod === "function") mmShapeLod(this, dist);
@@ -2065,7 +2091,7 @@ void main() {
         if (k !== cy.shown) {
           cy.shown = k;
           const v = (cy.orig + k) % cy.n;
-          if (cy.pb) cy.pb.setView(v);
+          if (cy.pb) cy.pb.softView(v);
           else this.state.sunView = v;
         }
       }

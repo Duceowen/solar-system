@@ -54,6 +54,7 @@
       set: (v) => { v |= 0; state.showMoon3d = v > 0; if (v > 0) state.moonSize = v - 1; },
       old: { moon3d: (o) => o.moon3d === false ? 0 : (o.moonsize === void 0 ? 1 : o.moonsize | 0) + 1, moonsize: null } },
     { key: "outermoons", type: "bool", def: false, group: "Objects", label: "Small far-off moons", state: "showOuterMoons" },
+    { key: "bigplanets", type: "bool", def: false, group: "Objects", label: "Make far-off planets look bigger", state: "bigPlanets" },
     { key: "focus", type: "combo", def: 0, group: "Objects", label: "Focus on", state: "focusProp" },
     { key: "bulge", type: "slider", def: 0, group: "Objects", label: "Tidal bulge", state: "bulge" },
     // Live data

@@ -1668,7 +1668,7 @@ let SunX = {
         by.get(c.stationName).add(c.friendly);
       }
       h += `<h4>Deep Space Network${N.stale ? ` <span class="dim">(last known, ${sunxDate(N.time)})</span>` : ""}</h4>`;
-      h += by.size ? [...by].map(([st, set]) => `<div class="pn-row"><b>${sunxEsc(st)}</b><span>${[...set].map(sunxEsc).join(", ")}</span></div>`).join("") : `<p class="dim">No contacts right now.</p>`;
+      h += by.size ? [...by].map(([st, set]) => `<div class="dsn-row"><b>${sunxEsc(st)}</b><div>${[...set].map((n) => `<span>${sunxEsc(n)}</span>`).join("")}</div></div>`).join("") : `<p class="dim">No contacts right now.</p>`;
     }
     h += `<div class="pn-credit">Times are in your local time. Storm forecasts are experimental; NOAA issues the official ones.</div><div class="pn-credit">Data: NASA JPL CNEOS, NASA CCMC DONKI, NASA/JPL DSN Now</div>`;
     if (h !== this._earthHtml) {

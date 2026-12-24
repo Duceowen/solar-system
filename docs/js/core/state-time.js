@@ -59,6 +59,7 @@
     showTide: false,
     showDsn: true,
     showStorms: true,
+    bigPlanets: false,
     showFlares: true,
     // Jupiter's and Ganymede's magnetic fields (magnetic.js), off at first.
     showFields: false,

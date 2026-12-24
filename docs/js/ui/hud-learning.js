@@ -3,14 +3,14 @@
     constructor() {
       const root = document.getElementById("hud");
       root.innerHTML = `
-      <div class="clock" id="clock"></div>
-      <div class="events" id="events"></div>
+      <div class="events" id="events"><div class="clock" id="clock"></div><div id="evbody"></div></div>
       <div class="legend" id="legend"></div>
       <div class="flag" id="flag"></div>
       <div class="tide" id="tide"></div>
     `;
       this.clock = root.querySelector("#clock");
       this.events = root.querySelector("#events");
+      this.evBody = root.querySelector("#evbody");
       this.legend = root.querySelector("#legend");
       this.flag = root.querySelector("#flag");
       this.tide = root.querySelector("#tide");
@@ -46,12 +46,21 @@
       if (offsetActive()) html += `<div class="sub warn">Simulated time ${offsetLabel()} \xB7 lighting and stars, not the satellite photo</div>`;
       if (state.showKp && sources.kp) html += `<div class="sub">Kp ${Number(sources.kp.value).toFixed(2)}</div>`;
       if (sources.storm) html += `<div class="sub warn">${sources.storm.title}</div>`;
-      this.clock.innerHTML = html;
+      if (html !== this._ckHtml) this.clock.innerHTML = this._ckHtml = html;
+      // One colour at a time, drifting through the real colours of stars from
+      // the hottest to the coolest and back, four small steps a second.
+      const step = Math.floor(performance.now() / 250);
+      if (step !== this._ckStep) {
+        this._ckStep = step;
+        const C = [[155, 190, 255], [235, 240, 255], [255, 222, 130], [255, 165, 90]];
+        const x = (1 - Math.cos(step / 4 / 40 * 2 * Math.PI)) / 2 * (C.length - 1), i = Math.min(C.length - 2, Math.floor(x));
+        this.clock.style.setProperty("--ck", `rgb(${C[i].map((v, n) => Math.round(v + (C[i + 1][n] - v) * (x - i))).join(",")})`);
+      }
     }
     renderEvents() {
       if (!state.showEvents) {
-        if (this._evHtml !== "") this.events.innerHTML = this._evHtml = "";
-        this.events.hidden = true;
+        // The clock stays, alone in its panel.
+        if (this._evHtml !== "") this.evBody.innerHTML = this._evHtml = "";
         return;
       }
       // The clock's own time zone; three at a time, the next three every 9 s.
@@ -63,9 +72,8 @@
       const st = typeof SunX !== "undefined" ? SunX.earthStorms().filter((s) => !s.here) : [];
       const warn = st.length ? `<div class="pn-alert"><b>${st.length > 1 ? `${st.length} solar storms may reach Earth` : "Solar storm may reach Earth"}</b>${st.slice(0, 3).map((s) => `<div class="pn-row"><span>${when(new Date(s.t))}${local ? "" : " UTC"}</span><span>${[s.impact, s.kp].filter(Boolean).map((x) => `<span>${x}</span>`).join(" · ")}</span></div>`).join("")}</div>` : "";
       const html = `<h2 title="Drag to move, double-click to put back">${local ? "Upcoming \xB7 your time" : "Upcoming \xB7 UTC"}${pages > 1 ? `<i>${pg + 1}/${pages}</i>` : ""}</h2>${warn}<div class="ev-page">${rows || "<div class='sub'>Computing events\u2026</div>"}</div>`;
-      this.events.hidden = false;
       // Written only when it changes.
-      if (html !== this._evHtml) this.events.innerHTML = this._evHtml = html;
+      if (html !== this._evHtml) this.evBody.innerHTML = this._evHtml = html;
     }
     renderFlag() {
       const bits = [];

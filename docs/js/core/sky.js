@@ -472,10 +472,13 @@ void main() {
   // How far either side of today each planet's track on the sky is drawn:
   // long enough to show its loop when it turns retrograde.
   let PATH_SPAN_DAYS = { Mercury: 70, Venus: 150, Mars: 260, Jupiter: 240, Saturn: 240 };
+  // How wide one screen pixel is, in radians, for a camera.
+  let pixelAngle = (cam) => 2 * Math.tan((cam ? cam.fov : 40) * Math.PI / 360) / Math.max(1, VIEW.h || 1);
   // Planet globes. Maps: Solar System Scope (CC BY 4.0), from NASA mission
   // data. Rotation: IAU WGCCRE 2015 (pole RA/Dec and prime meridian W, the
   // main terms). Shown larger than true (planets are points to the eye):
   // "deg" is the angular radius each is drawn at.
+  // (Only with the setting "Make far-off planets look bigger".)
   let PLANET_LOOK = {
     Mercury: { map: "textures/planet-mercury.jpg?v=138", deg: 0.11, ra: [281.0103, -0.0328], dec: [61.4155, -49e-4], w: [329.5988, 6.1385108] },
     Venus: { map: "textures/planet-venus.jpg", deg: 0.15, ra: [272.76, 0], dec: [67.16, 0], w: [160.2, -1.4813688] },
@@ -850,7 +853,7 @@ void main() {
       if (this.paths) this.paths.visible = settings.showOrbits !== false;
       this._moonOrbit(sky2, settings);
       this._planetOrbits(sky2, settings);
-      this._planets(sky2, camera2);
+      this._planets(sky2, camera2, settings);
       this._bodyList = sky2.bodies;
       this._labels(settings, camera2);
     }
@@ -1033,12 +1036,52 @@ void main() {
       this.sunDisc.visible = !b3d;
       this.sunGroup.visible = settings.showSun !== false && (!b3d || glow > 0.01);
     }
-    _planets(sky2, camera2) {
+    // True sizes (the default): a far-off world is a point of light, like a
+    // star, as bright as it would look from where the camera is; its real
+    // globe takes over as it grows past a pixel or two. Nothing is drawn
+    // bigger than it is, and nothing blinks out in between.
+    _dots(sky2, camera2) {
+      const list = [];
+      const add = (name, pos, R, color, mag, shown) => list.push({ name, pos, R, color, mag, shown });
+      for (const b of sky2.bodies) {
+        const pb = this.planetBodies && this.planetBodies[b.name];
+        const m = b.name === "Moon" ? this.moonBody : null;
+        const pos = new Vector3(b.dir.x, b.dir.y, b.dir.z).multiplyScalar(b.distKm || 1e8);
+        add(b.name, pos, pb ? pb.cfg.R : 1737, b.color, b.mag + 5 * Math.log10(Math.max(1e-6, pos.distanceTo(camera2.position) / pos.length())), pb ? pb.visible : m && m.mesh.visible);
+        b.viewDir = pos.clone().sub(camera2.position).normalize();
+        this._globe(b, sky2, pos, true);
+      }
+      const au = (p) => Math.max(1e-6, p.distanceTo(camera2.position) / AU_KM);
+      add("Earth", new Vector3(), 6378, 0x9fc4ff, -3.9 + 5 * Math.log10(au(new Vector3())), true);
+      // (Magnitudes from the Earth: 5.7, 7.8 and 14.4 at 19, 29 and 34 AU.)
+      for (const [name, mag, d, color] of [["Uranus", 5.7, 19, 0xbfe6ea], ["Neptune", 7.8, 29, 0x9db8f0], ["Pluto", 14.4, 34, 0xd8c8b4]]) {
+        const pb = this.planetBodies && this.planetBodies[name];
+        if (pb && pb.placed) add(name, pb.pos, pb.cfg.R, color, mag + 5 * Math.log10(au(pb.pos) / d), pb.visible);
+      }
+      const D = STAR_RADIUS_KM * 0.98, pxRad = pixelAngle(camera2);
+      while (this.planets.children.length < list.length) this.planets.add(new Sprite(new SpriteMaterial({ map: this._disc, color: 16777215, transparent: true, depthWrite: false })));
+      this.planets.children.forEach((s, i) => {
+        const b = list[i];
+        if (!b) return void (s.visible = false);
+        const v = b.pos.clone().sub(camera2.position), d = Math.max(1, v.length());
+        // The point gives way to the globe as its disc grows from 1 to 4 pixels.
+        const fade = b.shown ? 1 - smooth01((b.R / d / pxRad - 1) / 3) : 1;
+        s.visible = fade > 0.01;
+        if (!s.visible) return;
+        s.position.copy(v.divideScalar(d).applyAxisAngle(new Vector3(0, 1, 0), -this.group.rotation.y)).multiplyScalar(D);
+        s.material.color.set(b.color);
+        s.material.opacity = clamp2(1.05 - 0.09 * Math.max(0, b.mag), 0.25, 0.95) * fade;
+        s.scale.setScalar(clamp2(6 - 0.6 * b.mag, 3.5, 9) * pxRad * D);
+      });
+    }
+    _planets(sky2, camera2, settings) {
       if (!this.planets) {
         this.planets = new Group();
         this.group.add(this.planets);
         this._disc = discTexture();
       }
+      if (camera2 && !(settings && settings.bigPlanets)) return this._dots(sky2, camera2);
+      this.planets.children.forEach((s, i) => i >= sky2.bodies.length && (s.visible = false));
       while (this.planets.children.length < sky2.bodies.length) {
         const mat = new SpriteMaterial({
           map: this._disc,
@@ -1382,8 +1425,8 @@ void main() {
           if (!hidden(dir, 0.03)) put(dir, nameOf(c.name), "con-label");
         }
       }
-      // At Webb: where the photo in its panel was taken.
-      const shot = LINES.hiKey === "webb" && typeof webbSkyMark === "function" ? webbSkyMark() : null;
+      // At Webb or Hubble: where the photo in its panel was taken.
+      const shot = typeof webbSkyMark === "function" ? webbSkyMark(LINES.hiKey) : null;
       if (shot) {
         const dir = this.j2000Dir(shot.pos[0], shot.pos[1]);
         const el = dir && !hidden(dir, 0) && put(dir, shot.title, "obj-label webb-spot");
@@ -1463,6 +1506,8 @@ void main() {
       if (sunB && typeof SunX !== "undefined") SunX.labels(sunB, camera2, tiered);
       // Volcano names on the Earth and Io (saturn-src/95-planet-extras.js).
       if (typeof PlanetX !== "undefined" && PlanetX.S && settings.showSkyLabels !== false) PlanetX.labels(this, camera2, tiered);
+      // The parts of a magnetic field, while it is shown (js/bodies/magnetic.js).
+      if (typeof FieldLabels !== "undefined" && settings.showFields && settings.showSkyLabels !== false) FieldLabels.labels(camera2, tiered, w, h, this.labelLayer);
       this._placeTiered(tiered, camera2, w, h);
       if (!settings.showStarLabels || !this.named) return;
       let shown = 0;

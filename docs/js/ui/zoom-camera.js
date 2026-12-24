@@ -214,7 +214,7 @@
       const t = clamp2((Math.log(alt) - Math.log(lo)) / (Math.log(hi) - Math.log(lo)), 0, 1);
       const pct = (t * 100).toFixed(1);
       // In the Roadster the zoom is magnification, as through binoculars.
-      const text = r.body === "roadster" ? `${Math.max(1, Math.round(ROADSTER_HOME / alt)).toLocaleString("en-US")}\xD7` : Math.round(alt).toLocaleString("en-US") + " km";
+      const text = r.body === "roadster" ? `${Math.max(1, Math.round(ROADSTER_HOME / alt)).toLocaleString("en-US")}\xD7` : alt < 1 ? Math.round(alt * 1e3) + " m" : Math.round(alt).toLocaleString("en-US") + " km";
       const key = pct + text;
       if (key === this.shown) return;
       this.shown = key;
@@ -276,6 +276,54 @@
     _flyFrom(dur, tour) {
       const c = this.camera;
       this.fly = { t: 0, tour: !!tour, dur, pos: c.position.clone(), look: (this._look || new Vector3()).clone(), up: c.up.clone() };
+      this._flyRef();
+    }
+    // A flight's start moves along with the body it leaves (the world frame
+    // turns with the Earth, so far bodies sweep by at great speed).
+    _flyRef() {
+      const info = this._info();
+      if (info) this.fly.ref = { b: info.b, at: info.b.pos.clone() };
+    }
+    // Fly over the ground to a place on this body (js/ui/pioneer.js): along the
+    // surface, up and over on the way, never through the globe.
+    flyTo(lat, lon, alt) {
+      const a = CameraRig.dirOf(this.lat, this.lon), b = CameraRig.dirOf(lat, lon);
+      const ang = a.angleTo(b), info = this._info();
+      const [lo, hi] = this.zoomRange();
+      const R = info ? info.R : 6378;
+      this.goal = this.coast = this.zoom = this.vel = null;
+      this.rollHome = false;
+      this.trip = { t: 0, dur: 1.6 + 1.6 * ang, body: this.body, a, b, ang, up0: this._upAt(a), up1: CameraRig.northOf(lat, lon), alt0: this.alt, alt1: clamp2(alt, lo, hi), hump: R * 0.9 * Math.sin(ang / 2), lat, lon };
+      this.moved = true;
+      this._touch();
+    }
+    _trip(dt) {
+      const p = this.trip;
+      if (!p) return;
+      if (this.dragging || this.zoom || this.goal || this.shot || this.body !== p.body) {
+        this.trip = null;
+        return;
+      }
+      p.t += dt / p.dur;
+      const e = smooth01(p.t);
+      if (p.ang > 1e-4) {
+        let ax = new Vector3().crossVectors(p.a, p.b);
+        if (ax.lengthSq() < 1e-8) ax = p.up0.clone();
+        this._setDir(p.a.clone().applyAxisAngle(ax.normalize(), p.ang * e));
+      }
+      this.alt = Math.exp(Math.log(p.alt0) * (1 - e) + Math.log(p.alt1) * e) + p.hump * Math.sin(Math.PI * clamp2(p.t, 0, 1));
+      const d = CameraRig.dirOf(this.lat, this.lon);
+      const u = p.up0.clone().lerp(p.up1, e);
+      u.addScaledVector(d, -u.dot(d));
+      this.upL = u.lengthSq() > 1e-6 ? u.normalize() : null;
+      this._touch();
+      if (p.t >= 1) {
+        this.lat = p.lat;
+        this.lon = p.lon;
+        this.alt = p.alt1;
+        this.upL = null;
+        this.trip = null;
+      }
     }
     // Back to the body's own camera, staying where the camera is (only the
     // aim and roll ease over to the body's).
@@ -479,9 +527,10 @@
     }
     _move(ev) {
       this._ndcOf(ev);
-      // The button came up where the page could not see it: let go. (Only
-      // where the browser reports buttons at all.)
-      if (this.dragging && this._btn && !(ev.buttons & 1)) this._release();
+      // The button came up where the page could not see it: let go. Only in the
+      // app and on the website: Wallpaper Engine says the button is down at the
+      // press but not on the moves, so there this would end every drag.
+      if (typeof AppShell !== "undefined" && this.dragging && this._btn && !(ev.buttons & 1)) this._release();
       if (!this.dragging) return;
       const dx = ev.clientX - this.last.x;
       const dy = ev.clientY - this.last.y;
@@ -510,7 +559,7 @@
     busy() {
       // Also while easing back home: any motion renders at the display's
       // rate, never in steps at the idle FPS cap.
-      return this.dragging || !!this.zoom || !!this.goal || !!this.coast || !!this.fly || !!this.rollHome || !!this._returning || !!(this.shot && this.shot.moving);
+      return this.dragging || !!this.zoom || !!this.goal || !!this.coast || !!this.fly || !!this.trip || !!this.rollHome || !!this._returning || !!(this.shot && this.shot.moving);
     }
     _glide(dt) {
       const k = 1 - Math.exp(-dt * 22);
@@ -593,6 +642,13 @@
       const near = (n) => n === "earth" || n === "moon";
       const long = !near(want) || !near(this.body);
       this.fly = { t: 0, tour: !!this.tourHold, dur: (long ? 3.6 : 2.6) * (this.tourHold ? 2.8 : 1), pos: this.camera.position.clone(), look: (this._look || new Vector3()).clone(), up: this.camera.up.clone() };
+      this._flyRef();
+      // The random tour flies like the guided one (tour-flight.js).
+      if (this.tourHold && !this.guided && typeof TourFlight !== "undefined") {
+        const from = this._info(), b = from && from.b;
+        this.tourFrom = this.body;
+        this.fly.path = new TourFlight(this, () => b ? b.pos : null, (p) => p);
+      } else if (!this.guided) this.tourFrom = null;
       this.body = want;
       const keep = this.views[want];
       this.upL = keep && keep.upL ? keep.upL.clone() : null;
@@ -672,11 +728,12 @@
       const target = this._target(sky2, settings);
       this._glide(dt);
       this._ease(dt);
+      this._trip(dt);
       // Wall-clock idle time, independent of frame rate or FPS throttling.
       if (this.dragging) this._touch();
       this.idle = (performance.now() - this._lastInput) / 1e3;
       const north = () => CameraRig.northOf(this.lat, this.lon);
-      const hold = this.dragging || settings.viewMode === 4 || !settings.autoReturn || this.tourHold || !!this.shot;
+      const hold = this.dragging || settings.viewMode === 4 || !settings.autoReturn || this.tourHold || !!this.shot || performance.now() < (this.holdUntil || 0);
       const returning = !hold && this.moved && this.idle > settings.returnSec;
       // Counted as motion for the first 6 s of the glide home only, so a home
       // that keeps moving can never hold the frame rate up for good.
@@ -773,7 +830,22 @@
         const f = this.fly;
         f.t += dt / f.dur;
         const e = smooth01(f.t);
-        if (f.tour) {
+        if (f.ref) {
+          const m = f.ref.b.pos.clone().sub(f.ref.at);
+          f.pos.add(m);
+          f.look.add(m);
+          f.ref.at.add(m);
+        }
+        if (f.path) {
+          const p = f.path.step(dt, { pos: pos.clone(), look: look.clone(), up: up.clone() });
+          f.t = p && !f.path.done ? Math.min(f.t, 0.99) : 1;
+          if (p) {
+            pos.copy(p.pos);
+            look.copy(p.look);
+            up.copy(p.up);
+          }
+          if (f.t >= 1) this.tourFrom = null;
+        } else if (f.tour) {
           // On the tour: first turn to face the place, then glide to it,
           // easing in slowly at the end as it fills the view.
           const tl = smooth01(f.t / 0.35);
@@ -904,5 +976,7 @@
     Tour.prototype.update = function(dt) {
       TourCheck.plan(this);
       update.call(this, dt);
+      // Its slow camera moves in steady small steps, not at the idle rate.
+      if (this.state.tour && this.shot) requestRate(Math.min(30, FrameRate.limit()), "tour", 500);
     };
   }

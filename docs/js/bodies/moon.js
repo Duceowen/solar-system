@@ -39,6 +39,7 @@ uniform vec3 uSun;
 uniform vec3 uEarthDir;
 uniform vec3 uShadowAxis;
 uniform float uEarthshine;
+uniform float uLamp; // the explorer light (js/ui/pioneer.js)
 uniform float uReady;
 uniform sampler2D uDetail;
 uniform vec4 uDetailBox; // west lon, south lat, width, height (degrees)
@@ -111,6 +112,8 @@ void main() {
   col += albedo * brdf * 0.06 * red * vec3(1.0, 0.35, 0.15);
   // Earthshine: sunlight off the Earth lights the Moon's night side.
   col += albedo * uEarthshine * max(dot(Ng, uEarthDir), 0.0) * (1.0 - smoothstep(-0.05, 0.05, muG));
+  // A lamp held a little to one side of the camera, so hills still show.
+  if (uLamp > 0.0) col += albedo * uLamp * 0.6 * max(dot(N, normalize(V + 0.9 * normalize(cross(V, vec3(0.13, 0.9, 0.42))))), 0.0) * (1.0 - smoothstep(-0.05, 0.12, muG));
   gl_FragColor = vec4(toS(col), 1.0);
   logFrag();
 }
@@ -171,6 +174,7 @@ void main() {
           uEarthDir: { value: new Vector3(-1, 0, 0) },
           uShadowAxis: { value: new Vector3(-1, 0, 0) },
           uEarthshine: { value: 0.02 },
+          uLamp: { value: 0 },
           uReady: { value: 0 },
           uDetail: { value: null },
           uDetailBox: { value: new Vector4(0, 0, 1, 1) },

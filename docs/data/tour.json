@@ -39,5 +39,19 @@
     { "target": "voyager1", "hold": 12, "caption": "Voyager 1, the farthest spacecraft. Its radio signal takes {lightHours} hours to reach us." },
     { "target": "heliosphere", "hold": 8, "caption": "{info}" },
     { "body": "earth", "hold": 6, "home": true, "caption": "Back home to the Earth." }
+  ],
+  "extra": [
+    {"target":"hubble","after":"webb","hold":8,"view":{"km":0.03},"caption":"The Hubble space telescope. It has taken pictures from above the air since 1990."},
+    {"body":"pluto","after":"triton","hold":7,"caption":"Pluto, with its bright heart of ice."},
+    {"body":"io","after":"jupiter","hold":6,"caption":"Io, the moon with the most volcanoes."},
+    {"body":"callisto","after":"ganymede","hold":5,"caption":"Callisto, one of Jupiter's four big moons, covered in old craters."},
+    {"body":"mimas","after":"saturn","hold":5,"caption":"Mimas, a small moon of Saturn with one enormous crater."},
+    {"body":"iapetus","after":"titan","hold":5,"caption":"Iapetus, a moon of Saturn with one dark side and one bright side."},
+    {"body":"rhea","after":"enceladus","hold":5,"caption":"Rhea, Saturn's second biggest moon."},
+    {"body":"miranda","after":"uranus","hold":5,"caption":"Miranda, a small moon of Uranus with giant cliffs."},
+    {"body":"titania","after":"uranus","hold":5,"caption":"Titania, the biggest moon of Uranus."},
+    {"target":"juno","after":"jupiter","hold":8,"caption":"Juno, a spacecraft that has been circling Jupiter since 2016."},
+    {"target":"makemake","after":"haumea","hold":6,"caption":"@info"},
+    {"target":"pallas","after":"vesta","hold":6,"caption":"@info"}
   ]
 }

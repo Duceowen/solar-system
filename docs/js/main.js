@@ -210,6 +210,7 @@
   };
   // The guided tour (saturn-src/97-guided-tour.js, data/tour.json).
   GuidedTour.init(rig, state);
+  Pioneer.init(rig, state);
   // The left column never overlaps: solar weather round the clock at the
   // top; at the bottom the info panel, with the planet facts stacked on top
   // of it, the panel no taller than the room left between them.
@@ -230,7 +231,7 @@
       const mh = Math.max(160, H - 16 - below) + "px";
       if (so.style.maxHeight !== mh) so.style.maxHeight = mh;
     }
-    const top = soOn ? so.getBoundingClientRect().bottom + 12 : 110;
+    const top = soOn ? so.getBoundingClientRect().bottom + 12 : 24;
     // The zoom column (centred on the right) moves down clear of the list
     // of coming events when the screen is short.
     const zm = document.getElementById("zoom"), ev = document.getElementById("events");
@@ -287,11 +288,13 @@
   if (mem.camera) rig._restore = mem.camera;
   let memShown = "";
   let saveMemory = function saveMemory() {
+    // (What the tour changes for show is not remembered.)
+    const was = GuidedTour.active && GuidedTour._saved || {};
     mem.focus = state.focus | 0;
     mem.sunView = state.sunView | 0;
-    mem.showFields = !!state.showFields;
+    mem.showFields = was.planetViews ? was.showFields : !!state.showFields;
     mem.planetViews = {};
-    for (const [k, pb] of Object.entries(planetBodies)) mem.planetViews[k] = pb.view;
+    for (const [k, pb] of Object.entries(planetBodies)) mem.planetViews[k] = was.planetViews ? was.planetViews[k] : pb.view;
     const cam = rig.snapshot();
     if (cam) mem.camera = cam;
     const s = JSON.stringify(mem);
@@ -348,7 +351,7 @@
   let aurora = new Aurora(earth);
   let lightning = new Lightning(earth);
   // For testing in a browser only (index.html?dbg=1): a handle on the scene.
-  if (new URLSearchParams(location.search).has("dbg")) window.__rt = { rig, planetBodies, state, sky, camera, Vector3, getTourTarget, tourTargetIds, SunX, sunBody, sunCarringtonL0, renderer, PlanetX, Seasons, lightning, imagery, earth, moonBody, eph, LINES, scene, GuidedTour, BodyMenu, panes: () => panes };
+  if (new URLSearchParams(location.search).has("dbg")) window.__rt = { rig, planetBodies, state, sky, camera, Vector3, getTourTarget, tourTargetIds, SunX, sunBody, sunCarringtonL0, renderer, PlanetX, Seasons, lightning, imagery, earth, moonBody, eph, LINES, scene, GuidedTour, BodyMenu, Pioneer, panes: () => panes };
   let tides = new Tides();
   let hud = new Hud();
   let learning = new Learning(hitsEl);
@@ -543,6 +546,7 @@
     }
     hud.tick(date);
     learning.tick(dt);
+    Pioneer.tick(dt);
     status.ready = true;
     status.view = { lat: state.viewLat, lon: state.viewLon, alt: state.altitudeKm };
   };

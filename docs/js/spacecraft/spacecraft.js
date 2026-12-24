@@ -304,14 +304,14 @@ let Spacecraft = {
       const body = c.cfg.group === "sb" && this._pb[c.cfg.focusKey || c.key];
       if (body && !body.craft) c.modelShown = !!body.visible && (!!body.cfg.parent || body.radius > 0.01 * c.camDist);
       const show = c.cfg.show || {};
-      const markerOn = c.placed && ((focus === c.key || focus === c.cfg.focusKey) || this._rule(show.marker, cam));
+      const markerOn = c.placed && ((focus === c.key || focus === c.cfg.focusKey || rig2 && rig2.tourFrom === c.key) || this._rule(show.marker, cam));
       c.visible = markerOn;
       c.group.visible = c.placed;
       tmp.copy(c.world).sub(cam);
       const L = tmp.length();
       if (L > SC_FAR_KM) tmp.multiplyScalar(SC_FAR_KM / L);
       pos[i * 3] = tmp.x; pos[i * 3 + 1] = tmp.y; pos[i * 3 + 2] = tmp.z;
-      col[i * 4 + 3] = markerOn && !c.modelShown ? 1 : 0;
+      col[i * 4 + 3] = !markerOn ? 0 : body && !body.craft && body.visible ? 1 - smooth01((body.radius / Math.max(1, c.camDist) / pixelAngle(camera2) - 1.5) / 4) : c.modelShown ? 0 : 1;
       this._labelPos[i].copy(cam).add(tmp);
       // Label: tier 1 always; tier 2 when zoomed out among the planets or
       // near the craft (or inside its marker rule); tier 3 only close in.
@@ -585,7 +585,7 @@ let Spacecraft = {
     if (key === this._shownKey && nowMs - (this._panelAt || 0) < 1e3) return;
     this._panelAt = nowMs;
     // Webb's large photo closes with its panel.
-    if (key !== this._shownKey && typeof webbViewClose === "function") webbViewClose();
+    if (key !== this._shownKey && typeof webbViewClose === "function") for (const G of Object.values(GALLERIES)) webbViewClose(G);
     if (!key) {
       if (this._shownKey) {
         el.hidden = true;

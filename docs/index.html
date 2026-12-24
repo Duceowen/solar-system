@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="A real-time 3D model of the Solar System with live data from NASA, NOAA and others. Free for classrooms.">
   <title>Real-Time Solar System</title>
-  <link rel="stylesheet" href="css/style.css?v=140">
+  <link rel="stylesheet" href="css/style.css?v=146">
 </head>
 <body>
   <canvas id="view"></canvas>
@@ -15,12 +15,15 @@
   <div id="mainui">
   <div id="hud"></div>
   <div id="learn"></div>
+  <div id="pins" hidden></div>
+  <div id="pioneer" hidden></div>
   <div id="tourcap" hidden></div>
   <div id="zoom" aria-label="Zoom">
     <button class="zfocus" title="Where you are: click to go to the Sun, Mercury, Venus, the Earth, the Moon, Mars, Jupiter, Saturn, Uranus, Neptune and their moons, Pluto or the Roadster">Earth &#9662;</button>
     <div class="zmenu" hidden></div>
     <button class="zview" title="Change how the Sun is shown">Solar filter</button>
     <button class="zview zfield off" title="Show or hide the magnetic field">Magnetic field</button>
+    <button class="zview zlearn off" title="Fly to real places on the Moon and Mars and learn about them">Explore</button>
     <button class="ztour" title="Guided tour of the Solar System (click the view to stop)">Tour</button>
     <button class="znorth" title="Reset orientation (north up)"><i><span>&#9650;</span>N</i></button>
     <button class="zbtn" data-step="in" title="Zoom in (hold to keep zooming)">+</button>
@@ -41,36 +44,39 @@
   <script src="js/vendor/three/three-module-3.js?v=126"></script>
   <script src="js/vendor/three/three-module-4.js?v=126"></script>
   <script src="js/vendor/three/three-module-5.js?v=126"></script>
-  <script src="js/core/state-time.js?v=140"></script>
+  <script src="js/core/state-time.js?v=146"></script>
   <script src="js/core/i18n.js?v=137"></script>
   <script src="js/vendor/astronomy.js?v=126"></script>
   <script src="js/core/units-ephemeris.js?v=126"></script>
   <script src="js/earth/earth.js?v=138"></script>
-  <script src="js/core/sky.js?v=139"></script>
+  <script src="js/core/sky.js?v=146"></script>
   <script src="js/data/live-pause.js?v=127"></script>
   <script src="js/core/framerate.js?v=127"></script>
-  <script src="js/bodies/moon.js?v=130"></script>
+  <script src="js/bodies/moon.js?v=146"></script>
   <script src="js/bodies/saturn-ice-marsmoons.js?v=141"></script>
-  <script src="js/spacecraft/spacecraft.js?v=139"></script>
-  <script src="js/spacecraft/craftlook-heliosphere-roadster.js?v=138"></script>
-  <script src="js/smallbodies/smallbodies.js?v=139"></script>
-  <script src="js/sun/sunx.js?v=139"></script>
+  <script src="js/spacecraft/spacecraft.js?v=146"></script>
+  <script src="js/spacecraft/roadster-model.js?v=145"></script>
+  <script src="js/spacecraft/craftlook-heliosphere-roadster.js?v=146"></script>
+  <script src="js/smallbodies/smallbodies.js?v=145"></script>
+  <script src="js/sun/sunx.js?v=144"></script>
   <script src="js/tour/tour-targets.js?v=138"></script>
   <script src="js/bodies/planet-extras.js?v=136"></script>
-<script src="js/bodies/magnetic.js?v=142"></script>
-  <script src="js/ui/body-menu.js?v=138"></script>
-  <script src="js/tour/guided-tour.js?v=138"></script>
-  <script src="js/bodies/planets.js?v=141"></script>
-  <script src="js/sun/sun.js?v=139"></script>
-  <script src="js/ui/zoom-camera.js?v=142"></script>
+<script src="js/bodies/magnetic.js?v=143"></script>
+  <script src="js/ui/body-menu.js?v=146"></script>
+  <script src="js/tour/tour-flight.js?v=146"></script>
+  <script src="js/tour/guided-tour.js?v=146"></script>
+  <script src="js/bodies/planets.js?v=146"></script>
+  <script src="js/sun/sun.js?v=146"></script>
+  <script src="js/ui/zoom-camera.js?v=146"></script>
   <script src="js/earth/imagery.js?v=130"></script>
   <script src="js/earth/clouds-aurora-lightning.js?v=138"></script>
   <script src="js/earth/tides-location.js?v=126"></script>
-  <script src="js/ui/panels.js?v=139"></script>
-  <script src="js/ui/hud-learning.js?v=142"></script>
-  <script src="js/ui/settings.js?v=142"></script>
-  <script>window.APP_VERSION = "1.2.0";</script>
-  <script src="js/platform/app-shell.js?v=1.2.0"></script>
-  <script src="js/main.js?v=142"></script>
+  <script src="js/ui/panels.js?v=146"></script>
+  <script src="js/ui/hud-learning.js?v=144"></script>
+  <script src="js/ui/pioneer.js?v=146"></script>
+  <script src="js/ui/settings.js?v=146"></script>
+  <script>window.APP_VERSION = "1.3.0";</script>
+  <script src="js/platform/app-shell.js?v=1.3.0"></script>
+  <script src="js/main.js?v=146"></script>
 </body>
 </html>

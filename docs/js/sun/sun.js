@@ -45,6 +45,7 @@
   // back as soon as the camera is at the Sun in their hands.
   let SUN_VIEW_KM = 3e7;
   let sunViewFor = function sunViewFor(settings, rig2, camera2, sunPos) {
+    if (rig2 && rig2.guided && rig2.body === "sun" && rig2.tourSun != null) return SUN_VIEWS[rig2.tourSun];
     if (!rig2 || rig2.body !== "sun" || rig2.fly || rig2.guided || rig2.shot || rig2.tourHold && settings.tour) return SUN_PLAIN;
     if (camera2 && sunPos && camera2.position.distanceTo(sunPos) > SUN_VIEW_KM) return SUN_PLAIN;
     return SUN_VIEWS[settings.sunView | 0] || SUN_VIEWS[0];
@@ -990,15 +991,6 @@ void main() {
       if (show === el.classList.contains("off")) {
         el.classList.toggle("off", !show);
         document.body.classList.toggle("solar-on", !!show);
-      }
-      // The clock is the box's first line: room for it, as tall as it is.
-      if (show) {
-        const ck = document.getElementById("clock");
-        const pad = ck && ck.offsetHeight && !PanelDrag.moved("solar") && getComputedStyle(ck).display !== "none" ? ck.offsetHeight + 22 : 12;
-        if (pad !== this._padTop) {
-          this._padTop = pad;
-          el.style.paddingTop = pad + "px";
-        }
       }
       const x = this.xray;
       const extra = show && typeof SunX !== "undefined" ? SunX.panelHtml() : "";

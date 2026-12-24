@@ -331,9 +331,9 @@ void main() {
   logFrag();
 }`;
 let BELT_INFO = {
-  mba: { title: "Main asteroid belt", alpha: 0.32, text: "Each dot is a real asteroid at its real position today. The dots are drawn much bigger than the asteroids. These are the {n} numbered asteroids brighter than magnitude 14, most of them between Mars and Jupiter." },
-  tjn: { title: "Jupiter Trojans", alpha: 0.38, text: "These asteroids share Jupiter's orbit, 60 degrees ahead of and behind it. Each dot is a real asteroid at its real position today ({n} of them, the numbered ones brighter than magnitude 14). The dots are drawn much bigger than the asteroids." },
-  tno: { title: "Kuiper belt", alpha: 0.42, text: "Icy worlds beyond Neptune. Pluto is one of them. Each dot is a real object at its real position today ({n} of them). The dots are drawn much bigger than the objects." }
+  mba: { title: "Main asteroid belt", alpha: 0.12, text: "Each dot is a real asteroid at its real position today. The dots are drawn much bigger than the asteroids. These are the {n} numbered asteroids brighter than magnitude 14, most of them between Mars and Jupiter." },
+  tjn: { title: "Jupiter Trojans", alpha: 0.15, text: "These asteroids share Jupiter's orbit, 60 degrees ahead of and behind it. Each dot is a real asteroid at its real position today ({n} of them, the numbered ones brighter than magnitude 14). The dots are drawn much bigger than the asteroids." },
+  tno: { title: "Kuiper belt", alpha: 0.17, text: "Icy worlds beyond Neptune. Pluto is one of them. Each dot is a real object at its real position today ({n} of them). The dots are drawn much bigger than the objects." }
 };
 let Belts = {
   meta: null, data: null, groups: [], computedFor: NaN, computedAt: 0, loadedAt: 0,
@@ -367,7 +367,7 @@ let Belts = {
       geo.setAttribute("aMag", new BufferAttribute(mag, 1));
       const info = BELT_INFO[G.key] || { alpha: 0.3 };
       const mat = new ShaderMaterial({
-        uniforms: { uAlpha: { value: 0 }, uSize: { value: 2.2 }, uColor: { value: new Vector3(0.8, 0.8, 0.78) }, logDepthBufFC: { value: 1 } },
+        uniforms: { uAlpha: { value: 0 }, uSize: { value: 1.8 }, uColor: { value: new Vector3(0.8, 0.8, 0.78) }, logDepthBufFC: { value: 1 } },
         vertexShader: BELT_VERT, fragmentShader: BELT_FRAG, transparent: true, depthWrite: false, blending: AdditiveBlending
       });
       materials.push(mat);
@@ -430,7 +430,7 @@ let Belts = {
       const on = k > 0.01 && !!B && !!sun;
       g.points.visible = on;
       if (!on) continue;
-      g.mat.uniforms.uAlpha.value = g.alpha * k;
+      g.mat.uniforms.uAlpha.value = g.alpha * k * (Spacecraft._clickedPanel === "belt:" + g.key ? 2.2 : 1); // brighter while its panel is open
       // ICRF -> world, centred on the Sun.
       g.points.matrix.set(B[0].x, B[1].x, B[2].x, sun.x, B[0].y, B[1].y, B[2].y, sun.y, B[0].z, B[1].z, B[2].z, sun.z, 0, 0, 0, 1);
       g.points.matrixWorldNeedsUpdate = true;

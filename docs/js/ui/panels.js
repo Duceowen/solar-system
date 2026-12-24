@@ -4,7 +4,7 @@
   // double click on the heading puts one back in its usual place. main.js
   // calls apply() four times a second (panels grow and shrink).
   let PanelDrag = {
-    ids: ["solar", "craftinfo", "events"],
+    ids: ["solar", "craftinfo", "events", "pioneer"],
     pos: {},
     drag: null,
     key: "rte.panels:" + [screen.availLeft ?? window.screenX, screen.availTop ?? window.screenY, screen.width, screen.height].map((v) => Math.round(Number(v) || 0)).join(","),
@@ -14,10 +14,10 @@
         for (const id of this.ids) if (Array.isArray(p[id]) && p[id].every(Number.isFinite)) this.pos[id] = p[id];
       } catch (_) {
       }
-      const HEAD = "#solar h3, #craftinfo > h3, #events h2";
+      const HEAD = "#solar h3, #craftinfo > h3, #events h2, #clock, #pioneer > h3";
       document.addEventListener("pointerdown", (ev) => {
         const h = ev.button === 0 && ev.target.closest && ev.target.closest(HEAD);
-        const el = h && h.closest("#solar, #craftinfo, #events");
+        const el = h && h.closest("#solar, #craftinfo, #events, #pioneer");
         if (!el) return;
         ev.preventDefault();
         ev.stopPropagation();
@@ -41,7 +41,7 @@
       window.addEventListener("pointercancel", end);
       document.addEventListener("dblclick", (ev) => {
         const h = ev.target.closest && ev.target.closest(HEAD);
-        const el = h && h.closest("#solar, #craftinfo, #events");
+        const el = h && h.closest("#solar, #craftinfo, #events, #pioneer");
         if (!el || !this.pos[el.id]) return;
         delete this.pos[el.id];
         this.save();

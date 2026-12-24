@@ -46,9 +46,11 @@ let menuInfo = function menuInfo(f) {
   const cfg = pb && pb.cfg || {};
   const sc = typeof Spacecraft !== "undefined" && Spacecraft.list && Spacecraft.list.find((c) => c.cfg.focus === f);
   const row = sc && sc.cfg || {};
-  const cls = String(row.class || "");
+  // (The class is in the small bodies' own table, data/dwarf_planets.json.)
+  const tab = typeof sbTable === "function" && (sbTable().bodies || []).find((b) => b.key === key);
+  const cls = String(row.class || tab && tab.class || "");
   const parent = cfg.parent || row.parent;
-  if (parent && cls !== "dwarf planet") {
+  if (parent && !/dwarf planet/.test(cls)) {
     const pf = (typeof planetBodies !== "undefined" && planetBodies[parent]) || MENU_PLANETS.includes(parent);
     if (pf) return { key, group: MENU_PLANETS.includes(parent) ? "planets" : "dwarfs", parent, tier: cfg.tier || row.tier || 1 };
   }
@@ -60,7 +62,8 @@ let menuInfo = function menuInfo(f) {
 };
 
 let BodyMenu = {
-  open: { sun: true },
+  // One section open at a time, and one planet's moons: { g, p, m }.
+  open: { g: null, p: null, m: null },
   recent: [],
   typing: false,
   query: "",
@@ -136,7 +139,7 @@ let BodyMenu = {
     };
     const head = (key, label) => {
       const h = document.createElement("button");
-      h.className = "bm-head" + (this.open[key] ? " open" : "");
+      h.className = "bm-head";
       h.dataset.toggle = key;
       h.textContent = label;
       return h;
@@ -179,6 +182,12 @@ let BodyMenu = {
     // The group of the place in view opens too.
     const curInfo = info.get(cur);
     const curGroup = curInfo && curInfo.group;
+    // Somewhere new: its section opens and the one before it closes.
+    if (this._cur !== cur) {
+      this._cur = cur;
+      const kid = curInfo && curInfo.parent;
+      this.open = { g: curGroup || null, p: kid || (curInfo && this.open.p === curInfo.key ? curInfo.key : null), m: kid && (curInfo.tier || 1) > 1 ? kid : null };
+    }
     for (const [g, label] of MENU_GROUPS) {
       const rows = [];
       if (g === "now") {
@@ -198,14 +207,14 @@ let BodyMenu = {
           row.appendChild(btn(f));
           if (kids.length) {
             const a = document.createElement("button");
-            a.className = "bm-arrow" + (this.open["p:" + key] ? " open" : "");
+            a.className = "bm-arrow" + (this.open.p === key ? " open" : "");
             a.dataset.toggle = "p:" + key;
             a.title = "Moons";
             a.textContent = "\u25B8";
             row.appendChild(a);
           }
           rows.push(row);
-          const show = this.open["p:" + key] || kids.includes(cur);
+          const show = this.open.p === key;
           if (!kids.length || !show) continue;
           const t1 = kids.filter((k) => (info.get(k).tier || 1) <= 1);
           const more = kids.filter((k) => (info.get(k).tier || 1) > 1);
@@ -214,7 +223,7 @@ let BodyMenu = {
             const m = document.createElement("button");
             m.className = "bm-more";
             m.dataset.toggle = "m:" + key;
-            const openMore = this.open["m:" + key] || more.includes(cur);
+            const openMore = this.open.m === key;
             m.textContent = (openMore ? "\u25BE " : "\u25B8 ") + `More moons (${more.length})`;
             rows.push(m);
             if (openMore) for (const k of more) rows.push(btn(k, "sub2"));
@@ -222,7 +231,7 @@ let BodyMenu = {
         }
       }
       if (!rows.length) continue;
-      const isOpen = this.open[g] !== void 0 ? this.open[g] : g === curGroup;
+      const isOpen = this.open.g === g;
       const h = head(g, label);
       if (isOpen) h.classList.add("open");
       out.push(h);
@@ -234,10 +243,16 @@ let BodyMenu = {
   click(ev) {
     const t = ev.target.closest("[data-toggle]");
     if (!t) return false;
-    const k = t.dataset.toggle;
-    const g = MENU_GROUPS.find((x) => x[0] === k);
-    const was = this.open[k] !== void 0 ? this.open[k] : g ? t.classList.contains("open") : false;
-    this.open[k] = !was;
+    // Opening one closes the one that was open.
+    const k = t.dataset.toggle, o = this.open;
+    if (k.startsWith("p:")) {
+      o.p = o.p === k.slice(2) ? null : k.slice(2);
+      o.m = null;
+    } else if (k.startsWith("m:")) o.m = o.m === k.slice(2) ? null : k.slice(2);
+    else {
+      o.g = o.g === k ? null : k;
+      o.p = o.m = null;
+    }
     this.dirty = true;
     return true;
   },

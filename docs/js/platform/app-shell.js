@@ -124,7 +124,7 @@ AppShell.css = `
 /* The bottom caption goes above the buttons where the two would meet. */
 @media (max-width:1200px){ .flag{bottom:58px} }
 @media (max-width:600px){
-  #events{left:35px;right:auto;top:96px;max-width:calc(100vw - 210px);text-align:left;font-size:11px}
+  #events{left:14px;right:auto;top:14px;max-width:calc(100vw - 210px);text-align:left;font-size:11px}
   #events .row:nth-of-type(n+5){display:none}
   #appbar{left:14px;right:14px;justify-content:flex-end}
   #appbar button{padding:7px 9px}

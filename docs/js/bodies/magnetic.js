@@ -168,12 +168,14 @@ void main() {
       }
       if (!stale) return;
       this._tubeAt = at;
+      this.ioPath = null;
       const paths = [];
       for (const [k, color] of want) {
         if (at[k] === null) continue;
         const x = (at[k] + 360) % 360 / 10, i = Math.floor(x) % 36, f = x - Math.floor(x);
         const a = D.shells[k][i], b = D.shells[k][(i + 1) % 36];
         paths.push({ pts: magSmooth(a.map((p, n) => p.map((v, c) => v + (b[n][c] - v) * f))), color });
+        if (k === "io") this.ioPath = paths[paths.length - 1].pts;
       }
       this.tubes.setPaths(paths);
     },
@@ -230,6 +232,7 @@ void main() {
           paths.push(L.closed ? { pts: L.pts, color: [0.45, 1, 0.75], alpha: () => 0.85 } : { pts: L.pts, color: [0.5, 0.68, 1], alpha: (j, N) => 0.7 * (1 - j / N) });
         }
       }
+      this.ganPaths = paths;
       this.ganLines.setPaths(paths);
     },
     update(sky2, settings, camera2, rig2) {
@@ -436,6 +439,7 @@ void main() {
         // Mercury's: its average edge (Winslow et al. 2013), no wind monitor there.
         g.cage = makePathMesh(key === "mercury" ? this._cage(1.45, 0.5, 5) : this.edge ? this._cage(this.edge.r0, this.edge.al, 24) : [{ pts: [[0, 0, 0], [0, 0, 1]], color: [0, 0, 0] }], 1.6, 0.3, [R * 0.1, R]);
         g.cage.renderOrder = 5;
+        g.cage.visible = false; // until update() has an edge for it
         g.cage.matrixAutoUpdate = false;
         this.world.add(g.cage);
       }
@@ -516,3 +520,109 @@ void main() {
   };
   SB_INIT.push((S) => PlanetFields.init(S));
   SB_UPDATE.push((sky2, settings, camera2, rig2) => PlanetFields.update(sky2, settings, camera2, rig2));
+
+  // Small names on the parts of the field being shown. Each sits on a real
+  // point of the drawing, where the name is clear of the panels, the planet and
+  // the other names, and keeps that point for as long as it stays clear.
+  let FieldLabels = {
+    _at: {},
+    labels(camera2, tiered, w, h, layer) {
+      const key = LINES.hiKey, cam = camera2.position;
+      const J = planetBodies.jupiter, pb = planetBodies[key];
+      const balls = [];
+      if (key === "earth") balls.push([new Vector3(), 6378.137]);
+      else if (pb) balls.push([pb.pos, pb.cfg.R]);
+      if (MAG_JUP.includes(key) && key !== "jupiter" && J) balls.push([J.pos, MAG_RJ]);
+      const seen = (p) => {
+        const n = p.clone().project(camera2);
+        if (n.z > 1 || Math.abs(n.x) > 0.85 || Math.abs(n.y) > 0.9) return false;
+        const d = p.clone().sub(cam), len = d.length();
+        d.divideScalar(len);
+        return !balls.some(([c, r]) => {
+          const o = c.clone().sub(cam), t = o.dot(d);
+          return t > 0 && t < len && o.lengthSq() - t * t < r * r;
+        });
+      };
+      // The planet's disc on the screen, in pixels.
+      const discs = balls.map(([c, r]) => {
+        const n = c.clone().project(camera2), d = cam.distanceTo(c);
+        const px = h / 2 / Math.tan(camera2.fov * Math.PI / 360) * r / Math.sqrt(Math.max(1, d * d - r * r));
+        return n.z > 1 ? [0, 0, 0] : [(n.x * 0.5 + 0.5) * w, (0.5 - n.y * 0.5) * h, px];
+      });
+      const taken = [];
+      const boxOf = (p, wide) => {
+        const n = p.clone().project(camera2), x = (n.x * 0.5 + 0.5) * w, y = (0.5 - n.y * 0.5) * h;
+        return [x - 5, y - 9, x + 12 + wide, y + 9];
+      };
+      const clear = (b, strict) => b[2] < w && !taken.some((r) => b[0] < r[2] && b[2] > r[0] && b[1] < r[3] && b[3] > r[1])
+        && !(typeof HudRects !== "undefined" && HudRects.hits(b, layer))
+        && !(strict && discs.some(([x, y, r]) => Math.hypot(clamp2(x, b[0], b[2]) - x, clamp2(y, b[1], b[3]) - y) < r));
+      const put = (id, text, cls, pts) => {
+        const k = key + ":" + id, was = this._at[k];
+        const name = tx(text), wide = Math.max(text.length * 6.8 + 8, [...name].reduce((a, c) => a + (c > "\u2E7F" ? 11.5 : 6.4), 0));
+        const ok = (p, strict) => p && seen(p) && clear(boxOf(p, wide), strict);
+        // First a spot off the planet's face, then any clear one.
+        let i = -1;
+        for (const strict of [true, false]) {
+          i = ok(pts[was], strict) ? was : pts.findIndex((p) => ok(p, strict));
+          if (i >= 0) break;
+        }
+        if (i < 0) return;
+        this._at[k] = i;
+        taken.push(boxOf(pts[i], wide));
+        tiered.push({ key: "field:" + k, dir: pts[i].clone().sub(cam), text, cls: "body-label field-label " + cls, tier: 1, pri: 5e8 - tiered.length });
+      };
+      // In a ring round the axis, the two points at the sides of the view.
+      const sides = (mat, axis, r) => {
+        const c = new Vector3().setFromMatrixPosition(mat), a = axis.clone().transformDirection(mat);
+        const s = new Vector3().crossVectors(a, cam.clone().sub(c)).normalize().multiplyScalar(r);
+        return [c.clone().add(s), c.clone().sub(s)];
+      };
+      const g = PlanetFields._g[key];
+      if (g && g.visible) {
+        const D = PlanetFields.data[key], R = FIELD_CFG[key].R;
+        if (g.cage && g.cage.visible && (key !== "earth" || PlanetFields.edge)) {
+          const e = key === "earth" ? PlanetFields.edge : { r0: 1.45, al: 0.5 };
+          const on = (t, o) => {
+            const r = e.r0 * Math.pow(2 / (1 + Math.cos(t)), e.al);
+            return new Vector3(r * Math.cos(t), r * Math.sin(t) * Math.cos(o), r * Math.sin(t) * Math.sin(o)).applyMatrix4(g.cage.matrix);
+          };
+          const ring = (ts) => ts.flatMap((t) => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((n) => on(t, n * Math.PI / 6)));
+          put("edge", "Magnetopause (outer edge)", "f-edge", [on(0, 0), ...ring([0.35, 0.7, 1.05, 1.4])]);
+          put("tail", "Magnetic tail", "f-edge", ring([2.1, 1.75]));
+        }
+        if (g.glow) {
+          const ax = new Vector3(...D.axis);
+          put("outer", "Outer radiation belt", "", sides(g.matrix, ax, 4.6 * R).reverse());
+          put("inner", "Inner radiation belt", "f-inner", sides(g.matrix, ax, 1.7 * R));
+        }
+        if (D.axis && !D.loops) {
+          const ends = [1.8, -1.8, 1.3, -1.3].map((k) => new Vector3(...D.axis).multiplyScalar(k).applyMatrix4(g.matrix));
+          put("axis", "Magnetic axis", "f-gold", ends);
+        }
+        if (D.loops) {
+          // The tops of the tallest loops.
+          if (!this._tops) this._tops = D.loops.map((l) => l.reduce((a, p) => (Math.hypot(...p) > Math.hypot(...a) ? p : a))).sort((a, b) => Math.hypot(...b) - Math.hypot(...a)).slice(0, 40);
+          put("crust", "Magnetized old crust", "", this._tops.map((p) => new Vector3(...p).applyMatrix4(g.matrix)));
+        }
+      }
+      if (MagField.data && MagField.jup.visible) {
+        const M = MagField.jup.matrix, u = MagField.glow.material.uniforms;
+        put("belts", "Radiation belts", "", sides(M, u.uDip.value, 1.6 * MAG_RJ));
+        put("torus", "Gas from Io's volcanoes", "f-edge", sides(M, u.uTor.value, 5.9 * MAG_RJ).reverse());
+        const P = MagField.ioPath;
+        if (P && MagField.tubes.visible) put("tube", "Magnetic link from Io to Jupiter", "f-gold", [0.3, 0.7, 0.2, 0.8].map((f) => new Vector3(...P[Math.round(f * (P.length - 1))]).applyMatrix4(M)));
+      }
+      if (MagField.ganPaths && MagField.gan.visible) {
+        const G = MagField.gan.matrix, w = (p) => new Vector3(...p).applyMatrix4(G);
+        const tops = [], ends = [];
+        for (const L of MagField.ganPaths) {
+          if (L.color[1] === 1) tops.push(L.pts[L.pts.length >> 1]);
+          else ends.unshift(L.pts.find((p) => Math.hypot(...p) > 1.7) || L.pts[L.pts.length - 1]);
+        }
+        tops.sort((a, b) => Math.hypot(...b) - Math.hypot(...a));
+        put("bubble", "Ganymede's magnetic bubble", "f-green", tops.map(w));
+        put("joined", "Joined to Jupiter's field", "", ends.map(w));
+      }
+    }
+  };
