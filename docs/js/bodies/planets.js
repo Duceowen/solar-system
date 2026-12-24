@@ -65,23 +65,48 @@
     [-22, -5], [-18, -55], [-13, -20], [-7, 100], [0, 60], [7, 110], [13, 25], [17.5, -25],
     [21, 30], [23.7, 150], [27, 5], [31, -15], [35.5, 30], [40, -5], [48, 20], [55, -5], [61, 15], [70, 0], [90, 0]
   ];
-  // As a lookup texture: degrees of longitude a day, by latitude.
-  let jupiterWindTex = function jupiterWindTex() {
+  // Saturn's zonal winds (m/s, east positive, relative to System III) by
+  // planetographic latitude, measured in Cassini images of 2004-2009
+  // (Garcia-Melendo et al. 2011, NASA PDS doi 10.17189/1518962), every 3
+  // degrees from -88.5.
+  let SATURN_WINDS = [
+    145, 104, 24, 0, 13, 84, -5, -13, 10, 130, 95, 30, 36, 119, 69, 3, -12, 21, 59, 72, 78, 123, 163, 220, 262, 331, 365, 365, 348, 355,
+    354, 357, 378, 376, 327, 272, 211, 175, 126, 88, 75, 59, 6, -18, 16, 119, 95, 19, -2, 30, 90, 64, 63, -1, -11, 22, 31, 19
+  ].map((u, i) => [i * 3 - 88.5, u]);
+  // Uranus's and Neptune's colour by latitude (data/ice_giant_maps.json,
+  // "look"), with the latitude whose wind moves each row.
+  let iceLookTex = function iceLookTex(L) {
+    const d = new Float32Array(181 * 4);
+    for (let i = 0; i < 181; i++) {
+      let b = L.bands[0][1];
+      for (const [from, at] of L.bands) if (90 - i <= from) b = at;
+      d.set([...L.profile[i], b], i * 4);
+    }
+    const t = new DataTexture(d, 181, 1, RGBAFormat, FloatType);
+    t.minFilter = t.magFilter = NearestFilter;
+    t.needsUpdate = true;
+    return t;
+  };
+  // As a lookup texture: degrees of longitude a day, by latitude (0 to 1 is
+  // -span/2 to +span/2). flat: turns the globe's reduced latitudes into
+  // planetographic ones where the table needs it (Saturn).
+  let windTex = function windTex(table, R, span, flat) {
     const N = 181;
     const tex = dataTex(N, 1);
     tex.wrapS = ClampToEdgeWrapping;
     const d = tex.image.data;
     for (let i = 0; i < N; i++) {
-      const lat = i - 90;
+      const lat0 = i - 90;
+      const lat = flat ? Math.atan(Math.tan(Math.max(-89.9, Math.min(89.9, lat0)) * Math.PI / 180) / (1 - flat)) * 180 / Math.PI : lat0;
       let k = 0;
-      while (k < JUPITER_WINDS.length - 2 && JUPITER_WINDS[k + 1][0] < lat) k++;
-      const [l0, u0] = JUPITER_WINDS[k];
-      const [l1, u1] = JUPITER_WINDS[k + 1];
+      while (k < table.length - 2 && table[k + 1][0] < lat) k++;
+      const [l0, u0] = table[k];
+      const [l1, u1] = table[k + 1];
       const f = Math.max(0, Math.min(1, (lat - l0) / (l1 - l0)));
       const u = u0 + (u1 - u0) * (f * f * (3 - 2 * f));
-      const r = RJ_KM * 1e3 * Math.max(0.05, Math.cos(lat * Math.PI / 180));
+      const r = R * 1e3 * Math.max(0.05, Math.cos(lat0 * Math.PI / 180));
       const degDay = u * 86400 / r * 180 / Math.PI;
-      d[i * 4] = Math.round(Math.max(0, Math.min(255, (degDay / 30 + 0.5) * 255)));
+      d[i * 4] = Math.round(Math.max(0, Math.min(255, (degDay / span + 0.5) * 255)));
     }
     tex.needsUpdate = true;
     return tex;
@@ -125,17 +150,21 @@
       home: 9e3,
       zoom: [150, 1.5e5],
       closeAlt: Infinity,
+      tex: { hi: "textures/planet-mercury-4k.jpg", near: 3e4, half: true },
+      // The low-incidence mosaic: photos taken with the Sun high, so it has
+      // the ground's own brightness (bright rays) and no baked-in shadows.
+      // (The BDR mosaic changes its shadow angle in strips from pole to pole.)
       views: [
         {
           label: "MESSENGER",
           mode: 0,
-          map: "textures/planet-mercury.jpg",
-          layer: { trek: `${TREK}/Mercury/EQ/Mercury_MESSENGER_MDIS_Basemap_BDR_Mosaic_Global_166m/1.0.0/default/default028mm`, ext: "jpg", zMax: 7, label: "Mercury Trek MESSENGER MDIS 166 m" }
+          map: "textures/planet-mercury.jpg?v=138",
+          layer: { trek: `${TREK}/Mercury/EQ/Mercury_MESSENGER_MDIS_Basemap_LOI_Mosaic_Global_166m/1.0.0/default/default028mm`, ext: "jpg", zMax: 7, label: "Mercury Trek MESSENGER MDIS low-incidence 166 m" }
         },
         {
           label: "Enhanced colour",
           mode: 3,
-          map: "textures/planet-mercury.jpg",
+          map: "textures/planet-mercury.jpg?v=138",
           layer: { trek: `${TREK}/Mercury/EQ/Mercury_MESSENGER_MDIS_Basemap_EnhancedColor_Mosaic_Global_665m/1.0.0/default/default028mm`, ext: "jpg", zMax: 6, gain: false, label: "Mercury Trek MESSENGER enhanced colour 665 m" }
         }
       ]
@@ -162,8 +191,10 @@
         { label: "Ultraviolet (Akatsuki)", mode: 11, map: "textures/venus-uv.jpg", layer: null }
       ]
     },
-    // Mars: the whole planet in Viking colour (built from Trek tiles into a
-    // 4096 x 2048 map once it is shown), and close up the MRO Context Camera
+    // Mars: the whole planet in Viking colour (USGS mosaics with one colour
+    // balance for the whole map; the Trek MDIM 2.1 colour tiles used before
+    // turn dark ground blue-grey and have frost and haze in some frames).
+    // Close up, the MRO Context Camera
     // global mosaic, 5 m a pixel (Caltech Murray Lab, served by Esri), its
     // grey shades tinted with the Viking colour beneath.
     mars: {
@@ -173,26 +204,27 @@
       home: 1.4e4,
       zoom: [40, 2.5e5],
       closeAlt: Infinity,
-      base: { trek: `${TREK}/Mars/EQ/Mars_Viking_MDIM21_ClrMosaic_global_232m/1.0.0/default/default028mm`, ext: "jpg", z: 3, label: "Mars Trek Viking MDIM 2.1 colour" },
+      tex: { hi: "textures/planet-mars-4k.jpg", near: 4.4e4, half: true },
       // A thin, dusty sky: a faint butterscotch rim on the day side.
       haze: { shell: 1.02, color: [1, 0.74, 0.55], gain: 0.32 },
       views: [
         {
           label: "Colour + CTX 5 m",
           mode: 4,
-          map: "textures/planet-mars.jpg",
+          map: "textures/planet-mars.jpg?v=138",
           layer: { tpl: "https://astro.arcgis.com/arcgis/rest/services/OnMars/CTX/MapServer/tile/{z}/{y}/{x}", px: 512, zMax: 12, closeAlt: 2500, label: "MRO CTX global mosaic (Caltech Murray Lab, Esri) 5 m" }
         },
         {
+          // Its tiles give the detail, the globe's own map the colour.
           label: "Viking colour",
           mode: 4,
-          map: "textures/planet-mars.jpg",
-          layer: { trek: `${TREK}/Mars/EQ/Mars_Viking_MDIM21_ClrMosaic_global_232m/1.0.0/default/default028mm`, ext: "jpg", zMax: 7, color: true, gain: false, label: "Mars Trek Viking MDIM 2.1 colour 232 m" }
+          map: "textures/planet-mars.jpg?v=138",
+          layer: { trek: `${TREK}/Mars/EQ/Mars_Viking_MDIM21_ClrMosaic_global_232m/1.0.0/default/default028mm`, ext: "jpg", zMax: 7, closeAlt: 5e3, label: "Mars Trek Viking MDIM 2.1 232 m" }
         },
         {
           label: "Topography",
           mode: 4,
-          map: "textures/planet-mars.jpg",
+          map: "textures/planet-mars.jpg?v=138",
           layer: { trek: `${TREK}/Mars/EQ/Mars_MGS_MOLA_ClrShade_merge_global_463m/1.0.0/default/default028mm`, ext: "jpg", zMax: 7, color: true, gain: false, label: "Mars Trek MGS MOLA colour hillshade 463 m" }
         }
       ]
@@ -206,14 +238,14 @@
       R: RJ_KM,
       flat: 0.06487,
       home: 3e5,
-      zoom: [4e3, 5e6],
+      zoom: [3.5e4, 5e6], // closer in there is no more map to see
       closeAlt: Infinity,
       // Map longitude (east, map's own) of the Red Spot's centre in PIA07782.
       grsMapLon: -48.5,
       winds: true,
-      base: { url: "https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia07/pia07782/PIA07782.jpg", label: "NASA PIA07782 Cassini global map of Jupiter" },
+      tex: { hi: "textures/planet-jupiter-3600.jpg", near: 9e5, half: true },
       haze: { shell: 1.012, color: [0.95, 0.88, 0.75], gain: 0.25 },
-      views: [{ label: "Cassini colour", mode: 5, map: "textures/planet-jupiter.jpg", layer: null }]
+      views: [{ label: "Cassini colour", mode: 5, map: "textures/planet-jupiter.jpg?v=138", layer: null }]
     },
     // The Galilean moons, from Galileo and Voyager global mosaics on NASA
     // Trek (USGS Astrogeology), Ganymede's with Juno's 2021 flyby added.
@@ -280,8 +312,9 @@
         { label: "Galileo + Voyager", mode: 0, map: null, layer: { trek: `${TREK}/Callisto/EQ/Callisto_Voyager_GalileoSSI_global_mosaic_1km/1.0.0/default/default028mm`, ext: "png", zMax: 5, label: "Callisto Trek Voyager + Galileo SSI 1 km" } }
       ]
     },
-    // Saturn: Solar System Scope's map (CC BY 4.0, colours tuned to Cassini
-    // images), 2K always and 8K up close. Flattened 9.8% at the poles
+    // Saturn: Hubble's OPAL map of September 2026 in natural colour (the strip
+    // the rings hid from 2025; tools: solar-wallpaper-builds/saturn-src-maps),
+    // 2K always and 3600 px up close; its bands drift with the measured winds. Flattened 9.8% at the poles
     // (60,268 km equator, 54,364 km poles). Its rings and its moons come from
     // the Saturn modules (saturn-src) and data/saturn_moons.json.
     saturn: {
@@ -289,17 +322,18 @@
       name: "Saturn",
       R: 60268,
       flat: 1 - 54364 / 60268,
-      home: 6.5e5,
-      zoom: [3e3, 4e7],
+      home: 3.4e5,
+      zoom: [3.5e4, 4e7], // as close as its map and rings hold up
       closeAlt: Infinity,
       ring: true,
-      tex: { hi: "textures/saturn/saturn-8k.jpg", near: 3.2e5 },
+      winds: true,
+      tex: { hi: "textures/saturn/saturn-hubble-3600.jpg", near: 5e5, half: true },
       haze: { shell: 1.01, color: [0.95, 0.86, 0.66], gain: 0.18 },
-      views: [{ label: "Cassini colour", mode: 6, map: "textures/saturn/saturn-2k.jpg", layer: null }]
+      views: [{ label: "Hubble colour", mode: 6, map: "textures/saturn/saturn-hubble-2k.jpg", layer: null }]
     },
-    // Uranus and Neptune: Hubble OPAL maps from 2026 (CC BY 4.0; 2 px a degree,
-    // so the 2K map is as sharp as they get); clouds carried round by the measured winds (mode
-    // 9). A Webb infrared view (mode 10). Narrow rings, moons from data files.
+    // Uranus and Neptune (mode 9): true colour by latitude and clouds, both from
+    // Hubble OPAL 2026 (CC BY 4.0; built by solar-wallpaper-builds/ice-src-maps);
+    // clouds carried round by the measured winds. A Webb infrared view (mode 10). Narrow rings, moons from data files.
     // cfg.ice is filled at start-up from data/ice_giant_maps.json.
     uranus: {
       key: "uranus",
@@ -312,9 +346,9 @@
       closeAlt: Infinity,
       ring: URANUS_RING,
       ice: {},
-      haze: { shell: 1.012, color: [0.62, 0.86, 0.9], gain: 0.12 },
+      haze: { shell: 1.012, color: [0.5, 0.78, 0.86], gain: 0.05 },
       views: [
-        { label: "Hubble colour", mode: 9, map: "textures/uranus/uranus-2k.jpg", layer: null },
+        { label: "True colour", mode: 9, map: "textures/uranus/uranus-clouds-2k.jpg", layer: null },
         { label: "Webb infrared", mode: 10, map: "textures/uranus/webb-2k.jpg", layer: null, noHi: true }
       ]
     },
@@ -329,9 +363,9 @@
       closeAlt: Infinity,
       ring: NEPTUNE_RING,
       ice: {},
-      haze: { shell: 1.012, color: [0.45, 0.6, 1], gain: 0.12 },
+      haze: { shell: 1.012, color: [0.36, 0.62, 0.92], gain: 0.06 },
       views: [
-        { label: "Hubble colour", mode: 9, map: "textures/neptune/neptune-2k.jpg", layer: null },
+        { label: "True colour", mode: 9, map: "textures/neptune/neptune-clouds-2k.jpg", layer: null },
         { label: "Webb infrared", mode: 10, map: "textures/neptune/webb-2k.jpg", layer: null, noHi: true }
       ]
     },
@@ -531,7 +565,8 @@ uniform vec4 uDetailBox;
 uniform float uDetailOn;
 uniform float uDetailGain;
 uniform float uDetailColor; // the close-up layer is in colour (else grey, tinted)
-uniform vec3 uTint;
+uniform vec3 uTint; // (Uranus, Neptune: how fast each colour darkens to the edge)
+uniform vec3 uIceCloud;
 uniform float uMapShift; // Jupiter: map longitude = surface longitude + this
 uniform sampler2D uWinds; // Jupiter: band drift, degrees a day, by latitude
 uniform float uWindPhase; // where in the drift cycle (0..1)
@@ -594,6 +629,30 @@ vec3 mapAt(sampler2D t, float lonDeg, float v) {
   float u = fwidth(u1) <= fwidth(u2) + 1e-6 ? u1 : u2 + 1.0;
   return texture2D(t, vec2(u, v)).rgb;
 }
+// Jupiter's map close in. px: degrees of latitude in a screen pixel. Nearer
+// than the map's own pixels (0.1 degree) it is sharpened, and fine cloud
+// streaks are modelled that follow the map's own swirls (its light and dark
+// bend them), so they are only finer texture, never a new storm.
+vec3 mapClose(sampler2D t, float lonDeg, float v, float px) {
+  float mag = 1.0 - smoothstep(0.04, 0.11, px);
+  vec3 m = mapAt(t, lonDeg, v);
+  if (mag > 0.01) {
+  float la = (v - 0.5) * 3.14159265, lo = radians(lonDeg);
+  vec3 q = vec3(cos(la) * cos(lo), sin(la) * 5.0, cos(la) * sin(lo)) * 57.3;
+  float n1 = vnoise(q * 2.1) - 0.5, n2 = vnoise(q * 2.7 + 19.0) - 0.5;
+  // A small wander, so the map's square pixels do not show.
+  float u = fract((lonDeg + n1 * 0.22 * mag) / 360.0 + 0.5);
+  vec2 uv = vec2(u, v + n2 * 0.12 * mag / 180.0);
+  m = textureLod(t, uv, 0.0).rgb;
+  m += (m - textureLod(t, uv, 2.5).rgb) * 0.5 * mag;
+  float g = m.g * 7.0 + m.b * 3.0;
+  float d = (vnoise(q * 1.3 + g) - 0.5) * 0.7
+          + (vnoise(q * 3.4 + g * 1.7) - 0.5) * 0.75 * (1.0 - smoothstep(0.03, 0.08, px))
+          + (vnoise(q * 8.0 + g * 2.6) - 0.5) * 0.55 * (1.0 - smoothstep(0.012, 0.035, px));
+  m = clamp(m * (1.0 + d * 0.13 * mag), 0.0, 1.0);
+  }
+  return m;
+}
 #ifdef SHAPE
 // The same for a real shape, whose longitude comes from atan() and so jumps
 // at 180 degrees: of two lookups (one jumping at 180, one at 0, the map
@@ -621,8 +680,11 @@ void main() {
 #endif
   vec3 albedo;
   if (uMode > 5.5 && uMode < 6.5) {
-    // Saturn: the colour map as it is, no band drift.
-    albedo = uReady > 0.5 ? toLin(texture2D(uColor, vUv).rgb) : vec3(0.62, 0.52, 0.36);
+    // Saturn: the bands drift at their measured winds, as on Jupiter below.
+    float wind = (texture2D(uWinds, vec2((lat + 90.0) / 180.0, 0.5)).r - 0.5) * 90.0 * uWindSpan;
+    vec3 a1 = mapAt(uColor, lon - wind * (uWindPhase - 0.5), vUv.y);
+    vec3 a2 = mapAt(uColor, lon - wind * (fract(uWindPhase + 0.5) - 0.5), vUv.y);
+    albedo = uReady > 0.5 ? toLin(mix(a2, a1, smoothstep(0.35, 0.65, 1.0 - abs(2.0 * uWindPhase - 1.0)))) : vec3(0.62, 0.52, 0.36);
   } else if (uMode > 6.5 && uMode < 7.5) {
     // Titan as it looks from outside: a smooth orange ball of haze. Up very
     // close, a faint hint of the surface the haze hides.
@@ -634,11 +696,32 @@ void main() {
     // through the haze), shown in grey.
     albedo = uReady > 0.5 ? toLin(texture2D(uColor, vUv).rgb) : vec3(0.2);
   } else if (uMode > 8.5 && uMode < 9.5) {
-    // Uranus and Neptune: Hubble's map, each latitude's row slid round by its
-    // own wind since the map was taken. A row's average does not change as it
-    // slides, so the bands stay where they are and only the cloud detail moves.
-    vec3 a = mapAt(uColor, lon - iceShift(lat), vUv.y);
-    albedo = uReady > 0.5 ? toLin(a) : (uIce.w > 0.5 ? vec3(0.12, 0.22, 0.55) : vec3(0.42, 0.62, 0.68));
+    // Uranus and Neptune. The colour of each latitude comes from a table
+    // (uWinds: Hubble's calibrated brightness and a measured spectrum, as the
+    // eye would see it in sunlight; the last number is the latitude whose
+    // wind carries these rows). The map holds what sits on top: clouds (red,
+    // square root), broad waves in the bands (green), and blue, which falls
+    // to 0 where one group of rows meets the next, so each cloud moves as one
+    // piece and no edge shows between groups.
+    float pr = clamp(90.0 - lat, 0.0, 180.0);
+    float p0 = min(floor(pr), 179.0);
+    vec4 c0 = texture2D(uWinds, vec2((p0 + 0.5) / 181.0, 0.5));
+    vec4 c1 = texture2D(uWinds, vec2((p0 + 1.5) / 181.0, 0.5));
+    vec3 prof = mix(c0.rgb, c1.rgb, pr - p0);
+    float lonM = lon - iceShift(pr - p0 < 0.5 ? c0.a : c1.a);
+    // Below Hubble's half-degree pixels: faint modelled wisps, drawn out
+    // along the winds. Only the look of cloud edges and haze, no made-up storms.
+    float la = radians(lat), lo = radians(lonM);
+    vec3 q = vec3(cos(la) * cos(lo), sin(la) * 5.0, cos(la) * sin(lo));
+    float n1 = vnoise(q * 11.0 + 3.7), n2 = vnoise(q * 27.0), n3 = vnoise(q * 66.0), n4 = vnoise(q * 150.0);
+    float f3 = 1.0 - clamp(fwidth(lat) * 5.0 * 66.0 / 57.3, 0.0, 1.0), f4 = 1.0 - clamp(fwidth(lat) * 5.0 * 150.0 / 57.3, 0.0, 1.0);
+    float wisp = (n1 - 0.5) * 0.4 + (n2 - 0.5) * 0.3 + (n3 - 0.5) * 0.2 * f3 + (n4 - 0.5) * 0.14 * f4;
+    vec3 m = uReady > 0.5 ? mapAt(uColor, lonM + (n2 - 0.5) * 5.0 + (n3 - 0.5) * 2.0 * f3, vUv.y + ((n1 - 0.5) * 1.2 + (n3 - 0.5) * 0.5 * f3) / 180.0) : vec3(0.0, 0.5, 0.0);
+    float cl = m.r * m.r * clamp(1.0 + wisp * 2.2, 0.0, 2.0);
+    albedo = prof * (1.0 + (m.g - 0.5) * 0.12 + wisp * 0.045 * m.b);
+    // The clouds are drawn 2.5 times their measured contrast, or the eye
+    // would hardly find them.
+    albedo += min(mix(vec3(dot(uIceCloud, vec3(0.4))), uIceCloud, 0.3) * 2.5 * cl, vec3(0.9) - min(albedo, 0.9));
     // Neptune's dark spots (real sightings): a dark oval with a soft edge.
     for (int i = 0; i < 4; i++) {
       vec4 s = uSpot[i];
@@ -683,9 +766,11 @@ void main() {
     wind *= smoothstep(1.0, 1.7, length(vec2(gl / 11.0, (lat + 21.5) / 6.5)));
     float p1 = uWindPhase;
     float p2 = fract(uWindPhase + 0.5);
-    vec3 a1 = mapAt(uColor, lon + uMapShift - wind * (p1 - 0.5) * uWindSpan, vUv.y);
-    vec3 a2 = mapAt(uColor, lon + uMapShift - wind * (p2 - 0.5) * uWindSpan, vUv.y);
-    float w1 = 1.0 - abs(2.0 * p1 - 1.0);
+    float px = length(fwidth(p)) * 57.3;
+    // A quick cross-fade: most of the time only one copy shows, and it is sharp.
+    float w1 = smoothstep(0.35, 0.65, 1.0 - abs(2.0 * p1 - 1.0));
+    vec3 a1 = mapClose(uColor, lon + uMapShift - wind * (p1 - 0.5) * uWindSpan, vUv.y, px);
+    vec3 a2 = mapClose(uColor, lon + uMapShift - wind * (p2 - 0.5) * uWindSpan, vUv.y, px);
     albedo = uReady > 0.5 ? toLin(mix(a2, a1, w1)) : vec3(0.55, 0.45, 0.33);
   } else {
 #ifdef SHAPE
@@ -762,12 +847,34 @@ void main() {
     // A map, not a photograph (radar sees through cloud and night alike):
     // evenly lit, shaded only enough to read as a globe.
     col = albedo * (0.5 + 0.6 * mu) * mix(0.55, 1.0, smoothstep(-0.2, 0.2, muG));
+  } else if (uMode > 8.5 && uMode < 9.5) {
+    // Uranus and Neptune: Hubble's measured edge darkening (Minnaert), one
+    // number per colour: blue fades to the edge while red, soaked up by the
+    // methane further in, does not, so the edge turns paler. Near the
+    // terminator the law no longer holds: one shared number there.
+    vec3 k = mix(vec3(0.8), uTint, 0.6 * smoothstep(0.0, 0.8, mu0));
+    vec3 lit = pow(vec3(mu0), k) * pow(vec3(max(mu, 0.12)), k - 1.0);
+    // A thick clear atmosphere: a soft terminator, a little light past it.
+    lit *= smoothstep(-0.02, 0.12, muG);
+    col = albedo * 0.88 * (min(lit, vec3(1.15)) + vec3(0.006, 0.010, 0.016) * smoothstep(-0.16, 0.05, muG) * shade);
+    // Smooth gradients: half a level of noise hides the steps.
+    col = toLin(toS(col) + (hash(vec3(gl_FragCoord.xy, 1.7)) - 0.5) / 255.0);
+  } else if (uMode > 5.5 && uMode < 6.5) {
+    // Saturn: a thicker haze than Jupiter's, so a softer terminator; the
+    // brightest band stays below white.
+    float lit = pow(mu0, 0.8) * smoothstep(-0.08, 0.1, muG) + 0.015 * smoothstep(-0.14, 0.04, muG) * shade;
+    col = albedo * lit * mix(0.36, 1.0, pow(mu, 0.5)) * 0.98;
+    // Sunlight thrown back by the rings: a dim glow on the night side, on the
+    // half of the planet that faces their sunlit side.
+    vec3 sl = normalize(uSun * uRot);
+    float back = max(p.y * sign(sl.y), 0.0) * abs(sl.y);
+    col += albedo * 0.05 * uRingOn * back * (1.0 - smoothstep(-0.1, 0.15, muG));
   } else if (uMode > 4.5) {
     // Jupiter: deep cloud. Strong limb darkening, a soft terminator (light
     // runs a little way round through the haze), no hard edge anywhere.
     float lit = pow(mu0, 0.85);
     lit = lit * smoothstep(-0.06, 0.08, muG) + 0.02 * smoothstep(-0.12, 0.04, muG) * shade;
-    col = albedo * lit * mix(0.45, 1.0, pow(mu, 0.45)) * 1.25;
+    col = albedo * lit * mix(0.45, 1.0, pow(mu, 0.45)) * (uMode > 9.5 ? 0.9 : 1.25);
   } else if (uMode > 3.5) {
     // Mars: dusty rock under a thin sky. Rougher light than bare Moon rock,
     // the terminator a little softer, and a faint glow of twilight past it
@@ -898,9 +1005,10 @@ void main() {
           uDetailOn: { value: 0 },
           uDetailGain: { value: 1 },
           uDetailColor: { value: 0 },
-          uTint: { value: new Vector3(...cfg.tint || [1, 1, 1]) },
+          uTint: { value: new Vector3(...cfg.ice && cfg.ice.look ? cfg.ice.look.limbK : cfg.tint || [1, 1, 1]) },
+          uIceCloud: { value: new Vector3(...cfg.ice && cfg.ice.look ? cfg.ice.look.cloud : [0, 0, 0]) },
           uMapShift: { value: 0 },
-          uWinds: { value: cfg.winds ? jupiterWindTex() : null },
+          uWinds: { value: cfg.ice && cfg.ice.look ? iceLookTex(cfg.ice.look) : cfg.key === "saturn" ? windTex(SATURN_WINDS, cfg.R, 90, cfg.flat) : cfg.winds ? windTex(JUPITER_WINDS, RJ_KM, 30, 0) : null },
           uWindPhase: { value: 0 },
           uWindSpan: { value: 0.3 },
           uGrsMapLon: { value: cfg.grsMapLon || 0 },
@@ -979,7 +1087,7 @@ void main() {
         this.haze.frustumCulled = false;
         this.haze.matrixAutoUpdate = false;
         this.haze.visible = false;
-        this.haze.renderOrder = 2;
+        this.haze.renderOrder = cfg.ring === true ? 0.5 : 2; // under Saturn's rings
         parent.add(this.haze);
       }
       // Saturn's rings, and their shadow on the planet.
@@ -997,7 +1105,8 @@ void main() {
     // cfg.tex.near km). Decoded off the main thread. Once the camera pulls
     // back past 1.6 times that, or the body leaves the screen, it is kept
     // for a minute (coming back is instant), then freed from the GPU; the
-    // browser cache keeps the file. Performance mode: one size smaller.
+    // browser cache keeps the file. Performance mode, and quality below High
+    // for the maps with tex.half: half the width.
     _lod(dist) {
       const T = this.cfg.tex;
       const u = this.mat.uniforms;
@@ -1010,7 +1119,7 @@ void main() {
       if (want && !this._hiTex && !this._hiBusy && this.ready) {
         this._hiBusy = true;
         const url = T.hi;
-        textureFromUrl(url, state.performanceMode ? 0.5 : 0).then((t) => {
+        textureFromUrl(url, state.performanceMode || (T.half && (state.quality | 0) < 2) ? 0.5 : 0).then((t) => {
           this._hiBusy = false;
           if (!t) return;
           if (!this._hiState || !this.ready) {
@@ -1549,6 +1658,19 @@ void main() {
         const out = this.pos.clone().sub(this.parentBody.pos).normalize();
         const d2 = out.multiplyScalar(1.2).add(toSun);
         return this.latLonOfDir(d2.lengthSq() > 1e-6 ? d2 : toSun);
+      }
+      if (this.cfg.ring === true) {
+        // Saturn: from the sunlit side of the rings, well off to one side of
+        // the Sun, so the planet's shadow falls across them in view.
+        const s = this.latLonOfDir(toSun);
+        return { lat: (s.lat < 0 ? -1 : 1) * Math.max(15, Math.abs(s.lat) + 5), lon: (s.lon + 48 + 540) % 360 - 180 };
+      }
+      if (this.cfg.ice) {
+        // Uranus and Neptune: well to one side of the Sun, so the globe has a
+        // day side and a night side. Uranus lies on its side with a pole
+        // toward the Sun: from nearer its equator, the bright polar cap on top.
+        const s = this.latLonOfDir(toSun);
+        return Math.abs(s.lat) > 45 ? { lat: s.lat - 46 * Math.sign(s.lat), lon: (s.lon + 28 + 540) % 360 - 180 } : { lat: s.lat * 0.6, lon: (s.lon + 44 + 540) % 360 - 180 };
       }
       const toEarth = this.pos.clone().negate().normalize();
       const d = toEarth.add(toSun);

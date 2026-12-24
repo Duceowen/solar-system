@@ -231,8 +231,9 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * w;
   logVert();
 }`;
-// Storm cloud brightness: faint, so several overlapping clouds stay subtle.
-let SUNX_CME_A = 0.06;
+// Storm cloud brightness: very faint, so several overlapping clouds stay in
+// the background.
+let SUNX_CME_A = 0.02;
 let SUNX_CME_FRAG = `
 uniform float uA;
 uniform vec3 uCol;
@@ -249,41 +250,106 @@ void main() {
   gl_FragColor = vec4(uCol * a, 1.0);
   logFrag();
 }`;
+// The beams are soft screen-space quads like every other line (LINE_GLSL in
+// js/core/sky.js: at least 2 screen pixels wide, dimmed by opacity only).
+// aS: log10 km from the dish at this end and at the other.
 let SUNX_BEAM_VERT = `
-attribute float aS;
+attribute vec3 aOther;
+attribute float aSide;
+attribute vec2 aS;
 attribute float aDir;
 attribute float aB;
+uniform vec2 uRes;
+uniform float uWidth;
+uniform float uPx;
+varying float vSide;
 varying float vS;
 varying float vDir;
 varying float vB;
-varying float vCam;
+varying vec3 vW;
 ${LOG_VERT}
+${LINE_GLSL}
+// Trims a-b to what is in front of the camera and near the screen (as the
+// sky's lines do); returns how far along the trimmed first end lies.
+float clipBeam(inout vec4 a, inout vec4 b) {
+  float t0 = 0.0, t1 = 1.0;
+  vec4 d = b - a;
+  for (int i = 0; i < 5; i++) {
+    float fa, fd;
+    if (i == 0) { fa = a.w - 1e-3 * max(abs(a.w), abs(b.w)) - 1e-6; fd = d.w; }
+    else if (i == 1) { fa = 4.0 * a.w - a.x; fd = 4.0 * d.w - d.x; }
+    else if (i == 2) { fa = 4.0 * a.w + a.x; fd = 4.0 * d.w + d.x; }
+    else if (i == 3) { fa = 4.0 * a.w - a.y; fd = 4.0 * d.w - d.y; }
+    else { fa = 4.0 * a.w + a.y; fd = 4.0 * d.w + d.y; }
+    if (abs(fd) < 1e-20) {
+      if (fa < 0.0) return -1.0;
+    } else {
+      float t = -fa / fd;
+      if (fd > 0.0) t0 = max(t0, t); else t1 = min(t1, t);
+    }
+  }
+  if (t0 >= t1) return -1.0;
+  vec4 a2 = a + d * t0;
+  b = a + d * t1;
+  a = a2;
+  return t0;
+}
 void main() {
-  vS = aS;
+  vec4 a = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  vec4 b = projectionMatrix * modelViewMatrix * vec4(aOther, 1.0);
+  vSide = sign(aSide);
   vDir = aDir;
   vB = aB;
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  vCam = -mv.z;
-  gl_Position = projectionMatrix * mv;
+  float t = clipBeam(a, b);
+  vS = mix(aS.x, aS.y, max(t, 0.0));
+  vW = (modelMatrix * vec4(mix(position, aOther, max(t, 0.0)), 1.0)).xyz;
+  if (t < 0.0) {
+    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+    logVert();
+    return;
+  }
+  vec2 sa = a.xy / a.w * uRes * 0.5;
+  vec2 sb = b.xy / b.w * uRes * 0.5;
+  vec2 d = (sb - sa) * (abs(aSide) > 1.5 ? -1.0 : 1.0);
+  float len = length(d);
+  vec2 n = len > 1e-4 ? vec2(-d.y, d.x) / len : vec2(0.0);
+  // Seen end-on a piece is a dot whose sideways direction flips: fade it.
+  vB *= smoothstep(0.75, 3.0, len / max(uPx, 1.0));
+  gl_Position = a;
+  gl_Position.xy += n * sign(aSide) * lineHalf(uWidth, uPx) / (uRes * 0.5) * a.w;
   logVert();
 }`;
 let SUNX_BEAM_FRAG = `
 uniform float uTime;
+uniform float uWidth;
+uniform float uPx;
+uniform float uHome;
 uniform vec2 uNear;
+varying float vSide;
 varying float vS;
 varying float vDir;
 varying float vB;
-varying float vCam;
+varying vec3 vW;
 ${LOG_FRAG}
+${LINE_GLSL}
 void main() {
   // vS: log10 of the distance from the dish in km, so the dashes keep a
   // visible spacing at every zoom. vDir +1: downlink (toward the Earth).
   float ph = fract(vS * 6.0 + vDir * uTime * 0.6);
   float dash = 0.35 + 0.65 * smoothstep(0.0, 0.15, ph) * (1.0 - smoothstep(0.45, 0.6, ph));
-  float f = smoothstep(uNear.x, uNear.y, vCam);
+  vec3 v = vW - cameraPosition;
+  float L = length(v);
+  float a = lineProfile(vSide, uWidth, uPx) * dash * vB * smoothstep(uNear.x, uNear.y, L);
+  // At the Earth (uHome 1) the beams stay clear of the globe: nothing over
+  // its disc, coming in softly outside the limb, and gentler overall. How
+  // far this line of sight passes from the Earth's centre, in Earth radii:
+  vec3 dir = v / max(L, 1e-6);
+  float miss = dot(cameraPosition, dir) < 0.0 ? length(cross(cameraPosition, dir)) / 6378.0 : 1e3;
+  a *= mix(0.8, 0.42 * smoothstep(1.01, 1.7, miss), uHome);
+  if (a < 0.003) discard;
   // Normal alpha (not additive): beams from neighbouring dishes overlap
   // near the Earth without stacking into a bright bundle.
-  gl_FragColor = vec4(vec3(0.55, 0.85, 1.0), clamp(dash * vB * f, 0.0, 1.0));
+  gl_FragColor = vec4(vec3(0.6, 0.83, 1.0), min(a, 1.0));
   logFrag();
 }`;
 
@@ -663,6 +729,7 @@ let SunX = {
         contacts.push(...Object.values(by));
       }
       const ts = Number(x.querySelector("timestamp") && x.querySelector("timestamp").textContent) || now;
+      if (state.showDsn === false) return; // switched off meanwhile
       this.dsn = { contacts, time: ts, fetched: now, stale: false };
       kvSet("sunx-dsn", this.dsn);
       this._dsnFails = 0;
@@ -730,11 +797,86 @@ let SunX = {
   // ---- the time-lapse --------------------------------------------------------
   // Frames for one filter: the 6-hour loop, or the SDO fallback still.
   _framesFor(src) {
+    const live = this._suviFrames(src);
+    if (live) return { list: live, still: false };
     const F = this.frames && this.frames.filters && this.frames.filters[src];
     if (!F) return null;
     if (F.frames && F.frames.length) return { list: F.frames, still: false };
     if (F.fallback) return { list: [F.fallback], still: true };
     return null;
+  },
+  // The ultraviolet views straight from NOAA's GOES-19 pictures (SUVI, a few
+  // minutes old, readable by any web page): one every 15 minutes over the last
+  // 6 hours, fetched one by one while such a view is on, newest first. Each is
+  // resized to the same framing as the SDO frames and kept small, in memory.
+  _suviFrames(src) {
+    const wl = { 13: "304", 10: "171", 9: "131" }[src];
+    if (!wl) return null;
+    const all = this.suvi || (this.suvi = {});
+    const S = all[wl] || (all[wl] = { list: [], next: 0, busy: false });
+    const now = Date.now();
+    S.used = now;
+    // One set is kept at a time (two for a moment, on split screens).
+    for (const k of Object.keys(all)) {
+      if (now - all[k].used > 6e4 && !all[k].busy) {
+        for (const f of all[k].list) URL.revokeObjectURL(f.file);
+        delete all[k];
+      }
+    }
+    if (!S.busy && S.next < now) this._loadSuvi(wl, S);
+    // Played once a good stretch is in, so the loop does not jump about.
+    if (S.list.length >= 8 && now - S.list[S.list.length - 1].ms < 6 * 36e5) return S.ready ? S.play : null;
+    return null;
+  },
+  async _loadSuvi(wl, S) {
+    S.busy = true;
+    try {
+      const r = await fetch(`${SWPC}/products/animations/suvi-primary-${wl}.json`, { cache: "no-store" });
+      if (!r.ok) throw new Error("SUVI list: HTTP " + r.status);
+      const got = (await r.json()).map((x) => {
+        const m = /_s(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)/.exec(x.url);
+        return m ? { url: x.url, ms: Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) } : null;
+      }).filter(Boolean);
+      if (!got.length) throw new Error("SUVI list: empty");
+      const end = got[got.length - 1].ms, pick = new Map();
+      // The newest in each quarter hour.
+      for (const x of got) if (end - x.ms <= 6 * 36e5) pick.set(Math.floor(x.ms / 9e5), x);
+      const slots = [...pick.entries()].sort((a, b) => b[0] - a[0]);
+      for (const [slot, x] of slots) {
+        if (S.list.some((f) => f.slot === slot)) continue;
+        if (Date.now() - S.used > 5e3 || isWallpaperPaused()) break; // no longer looked at
+        const p = await fetch(SWPC + x.url);
+        if (!p.ok) continue;
+        const bmp = await createImageBitmap(await p.blob());
+        const c = document.createElement("canvas");
+        c.width = c.height = 1024;
+        const g = c.getContext("2d");
+        g.fillStyle = "#000";
+        g.fillRect(0, 0, 1024, 1024);
+        // SUVI: 2.5 arcsec a pixel, Sun centred; the SDO frames' Sun: its size
+        // from 1 AU at 2.9 arcsec a pixel.
+        const w = bmp.width * 2.5 / 2.9 * (this.sun && this.sun.distAU || 1) * (bmp.width === 1280 ? 1 : 1280 / bmp.width);
+        g.imageSmoothingQuality = "high";
+        g.drawImage(bmp, 512 - w / 2, 512 - w / 2, w, w);
+        bmp.close();
+        const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.9));
+        if (!blob) continue;
+        S.list.push({ slot, ms: x.ms, t: new Date(x.ms).toISOString(), file: URL.createObjectURL(blob), suvi: true });
+        S.list.sort((a, b) => a.ms - b.ms);
+      }
+      const old = S.list.filter((f) => end - f.ms > 6.3 * 36e5);
+      S.list = S.list.filter((f) => !old.includes(f));
+      S.play = S.list.slice();
+      S.ready = true;
+      setTimeout(() => old.forEach((f) => URL.revokeObjectURL(f.file)), 1e4);
+      S.next = Date.now() + (S.list.length < slots.length ? 5e3 : 5 * 60e3);
+      sources.sun_suvi_loop = { label: `GOES-19 SUVI ${wl} Å`, detail: "Last 6 hours, one picture every 15 minutes", time: new Date(end), license: "Public domain (NOAA SWPC)" };
+    } catch (err) {
+      S.next = Date.now() + 2 * 60e3;
+      note(err);
+    } finally {
+      S.busy = false;
+    }
   },
   // Decoded off the main thread (createImageBitmap); kept as a GPU texture
   // only while it is the current or the next crossfade frame.
@@ -1059,7 +1201,7 @@ let SunX = {
   _flares(sun, sky, camera, V, atSun) {
     const u = sun.uniforms;
     const t = sky.date.getTime();
-    const list = atSun ? this._flareList(t) : [];
+    const list = atSun && state.showFlares !== false ? this._flareList(t) : [];
     if (!this.glows) {
       this.glowMat = [];
       this.glows = [];
@@ -1095,7 +1237,7 @@ let SunX = {
       const step = clamp2(Math.log10(Math.max(f.flux, 1e-8)) + 7, 0.3, 4.2); // C1 = 1, M1 = 2, X1 = 3
       // Surface patch (sun shader), up to three.
       const patch = 0.018 + 0.012 * step;
-      u.uFl.value[k].set(dir.x, dir.y, dir.z, I * (0.6 + 0.25 * step));
+      u.uFl.value[k].set(dir.x, dir.y, dir.z, I * (0.3 + 0.12 * step));
       // One slow ring at the peak: out over 12 minutes, fading.
       const since = isFinite(f.peak) ? (t - f.peak) / 72e4 : -1;
       const ringR = since >= 0 && since <= 1 ? 0.15 + 0.8 * since : 0;
@@ -1107,9 +1249,9 @@ let SunX = {
       g.quaternion.copy(camera.quaternion);
       g.scale.setScalar(size);
       g.visible = true;
-      m.uniforms.uI.value = I * discDim * (0.5 + 0.15 * step);
+      m.uniforms.uI.value = I * discDim * (0.2 + 0.07 * step);
       m.uniforms.uRing.value = ringR;
-      m.uniforms.uRingA.value = ringA * discDim;
+      m.uniforms.uRingA.value = 0.4 * ringA * discDim;
       this.drawn.push(f);
       k++;
     }
@@ -1125,6 +1267,14 @@ let SunX = {
     const v = was ? dot > hide : dot > show;
     this.shown.set(key, v);
     return v;
+  },
+  // Which side of its spot a label stands on: away from the middle of the disc
+  // (with some reluctance to change sides).
+  _side(key, d, camera) {
+    const e = camera.matrixWorld.elements, x = d.x * e[0] + d.y * e[1] + d.z * e[2];
+    const S = this._sides || (this._sides = {});
+    if (!S[key] || x * S[key] < -0.06) S[key] = x < 0 ? -1 : 1;
+    return S[key];
   },
   // ---- labels (called from Sky._labels, through the tiered label system) -------
   labels(sunB, camera, tiered) {
@@ -1142,13 +1292,13 @@ let SunX = {
       const probs = [r.c_flare_probability, r.m_flare_probability, r.x_flare_probability];
       const sub = [r.spot_class, probs.some((p) => p > 0) ? `flare C${probs[0]}% M${probs[1]}% X${probs[2]}%` : ""].filter(Boolean).join(" · ");
       const p = sunB.pos.clone().addScaledVector(d, SUN_R * 1.015);
-      tiered.push({ key: "ar:" + r.region, dir: p.sub(cam), html: `AR ${sunxEsc(r.region)}${sub ? `<small>${sunxEsc(sub)}</small>` : ""}`, text: "", cls: "ar-label", tier: 1, pri: 1e8, center: true, smooth: true });
+      tiered.push({ key: "ar:" + r.region, side: this._side("ar:" + r.region, d, camera), dir: p.sub(cam), html: `AR ${sunxEsc(r.region)}${sub ? `<small>${sunxEsc(sub)}</small>` : ""}`, text: "", cls: "ar-label", tier: 1, pri: 1e8, center: true, smooth: true });
     }
     // Flare boxes: at most 3, biggest first; located flares of the last 12 h.
     const t = this.sky ? this.sky.date.getTime() : Date.now();
     const L0 = sunCarringtonL0(t);
     let n = 0;
-    for (const f of this.flares) {
+    for (const f of state.showFlares === false ? [] : this.flares) {
       if (n >= 3) break;
       if (!f.carr) continue;
       // From the flare's start (so a rising flare has its box) until 12 h
@@ -1163,7 +1313,7 @@ let SunX = {
       // In the chosen language (the label layer is data-noi18n).
       const html = `${tx(`${sunxEsc(f.cls || "Flare")} flare`)}<small>${tx(`peak ${isFinite(f.peak) ? sunxUtc(f.peak) : "…"} · ${state}`)}</small>`;
       const p = sunB.pos.clone().addScaledVector(d, SUN_R * 1.06);
-      tiered.push({ key: "flare:" + f.id, dir: p.sub(cam), html, text: "", cls: "ar-label flare-box", tier: 1, pri: 2e8 + f.flux * 1e12 + lvl, center: true, smooth: true });
+      tiered.push({ key: "flare:" + f.id, side: this._side("flare:" + f.id, d, camera), dir: p.sub(cam), html, text: "", cls: "ar-label flare-box", tier: 1, pri: 2e8 + f.flux * 1e12 + lvl, center: true, smooth: true });
       n++;
     }
   },
@@ -1175,17 +1325,17 @@ let SunX = {
       const L = this._loop;
       const fb = L && L.still;
       parts.push(fb ? `<div class="dim">SDO quick-look still (Helioviewer unavailable)</div>` : "");
-      parts.push(`<div class="dim" style="font-size:12px;margin-top:4px">SDO images: Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams, via Helioviewer.org</div>`);
+      parts.push(this.frame.f && this.frame.f.suvi ? `<div class="pn-credit">Images: NOAA GOES-19 SUVI</div>` : `<div class="pn-credit">SDO images: Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams, via Helioviewer.org</div>`);
     }
     if (v && v.mag) {
       parts.push(`<div style="margin-top:6px">White and black patches are the Sun's magnetic field pointing out of and into the surface. Sunspots and flares happen where they crowd together.</div>`);
-      if (this.pfss) parts.push(`<div class="dim" style="margin-top:4px">These lines are a computer model built from real measurements of the Sun's surface magnetism (NSO GONG, updated hourly). Real loops are twisted and change by the minute. Map of ${sunxDate(this.pfss.time)}${this.pfss.cached ? " (saved)" : ""}. Magnetic field maps: NSO/GONG, NSO Integrated Synoptic Program (NSF). Field lines are a PFSS model computed by this wallpaper.</div>`);
+      if (this.pfss) parts.push(`<div class="pn-credit">Lines: a computer model made from the Sun's measured magnetism (NSO/GONG, ${sunxDate(this.pfss.time)}).</div>`);
       else parts.push(`<div class="dim" style="margin-top:4px">Field lines: computing from the newest NSO GONG map…</div>`);
     }
     const located = this.flares.filter((f) => f.level > 0.005 || f.active);
     if (located.length || this.drawn && this.drawn.length) {
       const lines = located.slice(0, 3).map((f) => `<li><span>${sunxEsc(f.cls)}</span><span class="dim">${f.loc ? `${f.loc.lat >= 0 ? "N" : "S"}${Math.abs(Math.round(f.loc.lat))}${f.loc.lon >= 0 ? "W" : "E"}${Math.abs(Math.round(f.loc.lon))} · ${sunxEsc(f.locSrc.split(" ")[0])}` : "location not reported yet"}</span></li>`).join("");
-      parts.push(`<div style="margin-top:6px">Flares now</div><ul>${lines}</ul><div class="dim" style="font-size:12px">Brightness follows real X-ray measurements from the GOES satellites. The glow is drawn bigger so you can see it. Flare locations: Heliophysics Events Knowledgebase (via Helioviewer.org) and NASA CCMC DONKI; times and classes: NOAA GOES.</div>`);
+      parts.push(`<div style="margin-top:6px">Flares now</div><ul>${lines}</ul><div class="pn-credit">The glow is drawn bigger than the real flare. Data: NOAA GOES, HEK, NASA CCMC DONKI</div>`);
     }
     return parts.join("");
   },
@@ -1205,8 +1355,8 @@ let SunX = {
     if (on) {
       const L = this._loop;
       const t = sunxParse(f.t);
-      txt = L && L.still ? `As seen from Earth (SDO)<br>Latest still · ${sunxDate(t)}` : `As seen from Earth (SDO)<br>Last 6 hours, sped up · ${sunxUtc(t)}`;
-      const age = Date.now() - sunxParse((this.frames && this.frames.generated) || f.t);
+      txt = L && L.still ? `As seen from Earth (SDO)<br>Latest still · ${sunxDate(t)}` : `As seen from Earth (${f.suvi ? "GOES-19" : "SDO"})<br>Last 6 hours, sped up · ${sunxUtc(t)}`;
+      const age = f.suvi ? 0 : Date.now() - sunxParse((this.frames && this.frames.generated) || f.t);
       if (age > 3 * 36e5) txt += `<br>Saved frames from ${sunxDate(t)}`;
     }
     if (txt !== this._noteTxt) {
@@ -1238,7 +1388,15 @@ let SunX = {
       this._next.donki = now + 3 * 36e5;
       this._loadDonki();
     }
-    if ((this._next.dsn || 0) < now) {
+    // "Deep Space Network links" off: no beams, no panel lines, no tour stops
+    // (all through contacts()) and no requests; on again: fetched at once.
+    if (state.showDsn === false) {
+      if (this.dsn || this._next.dsn) {
+        this.dsn = null;
+        this._next.dsn = 0;
+        if (typeof sources !== "undefined") delete sources.sun_dsn;
+      }
+    } else if ((this._next.dsn || 0) < now) {
       this._next.dsn = now + 60e3;
       this._loadDsn();
     }
@@ -1280,6 +1438,10 @@ let SunX = {
       const r = this.cmeFront(c, t);
       return r > 2 * SUN_R && r < 2 * AU_KM && t - c.t21 < 7 * 864e5;
     });
+    // At most four drawn: those on their way to the Earth, then the newest.
+    const coming = (c) => isFinite(c.arrival) && c.arrival > t && !isFinite(c.arrived) ? 1 : 0;
+    list.sort((a, b) => coming(b) - coming(a) || b.start - a.start);
+    list.length = Math.min(list.length, 4);
     this.cmesNow = list;
     if (!this.cmeMeshes) this.cmeMeshes = [];
     const sunPos = this.sun ? this.sun.pos : sky.sunDir.clone().multiplyScalar(sky.sunDistKm);
@@ -1356,27 +1518,37 @@ let SunX = {
   },
   contacts() {
     const D = this.dsn;
-    if (!D) return [];
+    if (!D || state.showDsn === false) return [];
     const cfg = this.dsnConfig || { craft: {}, sites: {} };
     return D.contacts.map((c) => Object.assign({}, c, { friendly: cfg.craft[c.sc] || c.sc.toUpperCase(), target: this._dsnTarget(c), site: cfg.sites[c.station] }));
   },
   _beams(sky, camera) {
     const list = this.contacts().filter((c) => c.target && c.site);
     this.beamsNow = list;
+    if (!list.length) {
+      if (this.beams) this.beams.visible = false;
+      return;
+    }
     if (!this.beamMat) {
       this.beamMat = new ShaderMaterial({
-        uniforms: { uTime: { value: 0 }, uNear: { value: new Vector2(500, 6e3) }, logDepthBufFC: { value: 1 } },
+        uniforms: { uTime: { value: 0 }, uNear: { value: new Vector2(500, 6e3) }, uHome: { value: 0 }, uRes: { value: new Vector2(1, 1) }, uWidth: { value: 2 }, uPx: { value: 1 }, logDepthBufFC: { value: 1 } },
         vertexShader: SUNX_BEAM_VERT, fragmentShader: SUNX_BEAM_FRAG, transparent: true, depthWrite: false
       });
       materials.push(this.beamMat);
-      this.beams = new LineSegments(new BufferGeometry(), this.beamMat);
+      this.beams = new Mesh(new BufferGeometry(), this.beamMat);
+      this.beams.onBeforeRender = (r) => {
+        const u = this.beamMat.uniforms;
+        lineViewport(r, u.uRes.value);
+        u.uPx.value = r.getPixelRatio();
+        u.uWidth.value = 2 * u.uPx.value;
+      };
       this.beams.frustumCulled = false;
       this.beams.renderOrder = 3;
       this.scene.add(this.beams);
     }
     this.beamMat.uniforms.uTime.value = (performance.now() - this._t0) / 1e3;
     // Rebuilt each frame (a few dozen vertices): the craft move.
-    const P = [], S = [], Dd = [], B = [];
+    const P = [], O = [], E = [], S = [], Dd = [], B = [], I = [];
     const NSEG = 24;
     for (const c of list) {
       let to = null;
@@ -1405,22 +1577,38 @@ let SunX = {
       for (let i = 1; i <= NSEG; i++) {
         const s = L0 + (L1 - L0) * i / NSEG;
         const p = from.clone().addScaledVector(seg, Math.min(1, Math.pow(10, s) / len));
-        P.push(prev.x, prev.y, prev.z, p.x, p.y, p.z);
-        S.push(ps, s);
-        Dd.push(dir, dir);
-        B.push(br, br);
+        const v = P.length / 3;
+        P.push(prev.x, prev.y, prev.z, prev.x, prev.y, prev.z, p.x, p.y, p.z, p.x, p.y, p.z);
+        O.push(p.x, p.y, p.z, p.x, p.y, p.z, prev.x, prev.y, prev.z, prev.x, prev.y, prev.z);
+        E.push(1, -1, 2, -2);
+        S.push(ps, s, ps, s, s, ps, s, ps);
+        Dd.push(dir, dir, dir, dir);
+        B.push(br, br, br, br);
+        I.push(v, v + 1, v + 2, v + 1, v + 3, v + 2);
         prev = p;
         ps = s;
       }
     }
-    const g = this.beams.geometry;
-    g.setAttribute("position", new Float32BufferAttribute(P, 3));
-    g.setAttribute("aS", new Float32BufferAttribute(S, 1));
-    g.setAttribute("aDir", new Float32BufferAttribute(Dd, 1));
-    g.setAttribute("aB", new Float32BufferAttribute(B, 1));
-    g.setDrawRange(0, P.length / 3);
-    this.beams.visible = P.length > 0;
+    // The buffers are kept and refilled; new ones only for more beams.
+    let g = this.beams.geometry;
+    if (!g.index || g.index.count < I.length) {
+      g.dispose();
+      g = this.beams.geometry = new BufferGeometry();
+      const nv = P.length / 3 * 2;
+      for (const [k, n] of [["position", 3], ["aOther", 3], ["aSide", 1], ["aS", 2], ["aDir", 1], ["aB", 1]]) g.setAttribute(k, new BufferAttribute(new Float32Array(nv * n), n));
+      g.setIndex(new BufferAttribute(new Uint16Array(I.length * 2), 1));
+    }
+    for (const [k, arr] of [["position", P], ["aOther", O], ["aSide", E], ["aS", S], ["aDir", Dd], ["aB", B]]) {
+      g.attributes[k].array.set(arr);
+      g.attributes[k].needsUpdate = true;
+    }
+    g.index.array.set(I);
+    g.index.needsUpdate = true;
+    g.setDrawRange(0, I.length);
+    this.beams.visible = I.length > 0;
     const camD = camera.position.length();
+    // 1 with the camera at the Earth, 0 by 60 Earth radii out (the Moon).
+    this.beamMat.uniforms.uHome.value = 1 - smooth01((camD / 6378 - 15) / 45);
     this.beamMat.uniforms.uNear.value.set(Math.min(500, camD * 0.002), Math.min(8e3, camD * 0.02));
   },
   // ---- panels ----------------------------------------------------------------
@@ -1446,6 +1634,15 @@ let SunX = {
     }
     return out;
   },
+  // Storms NASA predicts will reach the Earth (or that just have): soonest
+  // first. Each is a separate eruption.
+  earthStorms() {
+    const t = Date.now();
+    if (this._es && t - this._esAt < 3e4 && this._esD === this.donki) return this._es;
+    this._esAt = t;
+    this._esD = this.donki;
+    return this._es = this.cmeList(t).map((c) => ({ here: isFinite(c.arrived), t: isFinite(c.arrived) ? c.arrived : c.arrival, impact: c.minor ? "minor impact" : c.gb ? "glancing blow" : "", kp: c.kpMin == null ? "" : c.kpMin === c.kpMax ? `Kp ${c.kpMin}` : `Kp ${c.kpMin} to ${c.kpMax}` })).filter((s) => isFinite(s.t) && s.t > t - (s.here ? 72 : 6) * 36e5).sort((x, y) => x.t - y.t);
+  },
   auroraNote() {
     const t = Date.now();
     const a = this.cmeList(t).filter((c) => isFinite(c.arrived) && t - c.arrived < 3 * 864e5).sort((x, y) => y.arrived - x.arrived)[0];
@@ -1457,19 +1654,23 @@ let SunX = {
       this._earthEl.className = "sunx-earth";
     }
     const D = this.donki, N = this.dsn;
-    const storms = this.stormLines("earth");
     let h = "";
-    if (storms.length || D) {
+    if (D) {
+      const storms = this.earthStorms();
       h += `<h4>Solar storms</h4>`;
-      h += storms.length ? storms.map((s) => `<p>${sunxEsc(s)}</p>`).join("") : `<p class="dim">No solar storm predicted to reach the Earth.</p>`;
-      h += `<p class="dim">Path and speed from NASA's space weather team (NASA Community Coordinated Modeling Center, DONKI): experimental research information; NOAA SWPC issues official forecasts. The cloud's shape is simplified.${D && D.cached ? ` Saved data from ${sunxDate(D.fetched)}.` : ""}</p>`;
+      h += storms.length ? storms.map((s) => `<div class="pn-row"><b>${s.here ? "Arrived" : "Arrives about"} ${sunxLocal(s.t)}</b></div>${s.impact || s.kp ? `<div class="pn-sub">${[s.impact, s.kp].filter(Boolean).map((x) => `<span>${x}</span>`).join(" · ")}</div>` : ""}`).join("") : `<p class="dim">No solar storm predicted to reach the Earth.</p>`;
+      if (D.cached) h += `<p class="dim">Saved data from ${sunxDate(D.fetched)}.</p>`;
     }
-    if (N) {
-      const cs = this.contacts();
+    if (N && state.showDsn !== false) {
+      const by = new Map();
+      for (const c of this.contacts()) {
+        if (!by.has(c.stationName)) by.set(c.stationName, new Set());
+        by.get(c.stationName).add(c.friendly);
+      }
       h += `<h4>Deep Space Network${N.stale ? ` <span class="dim">(last known, ${sunxDate(N.time)})</span>` : ""}</h4>`;
-      h += cs.length ? `<ul>${cs.map((c) => `<li>${sunxEsc(c.friendly)} <span class="dim">· ${sunxEsc(c.stationName)} ${sunxEsc(c.dish)} · ${c.up && c.down ? "uplink and downlink" : c.down ? "downlink" : "uplink"}</span></li>`).join("")}</ul>` : `<p class="dim">No contacts right now.</p>`;
-      h += `<p class="dim">Deep Space Network: NASA/JPL, DSN Now</p>`;
+      h += by.size ? [...by].map(([st, set]) => `<div class="pn-row"><b>${sunxEsc(st)}</b><span>${[...set].map(sunxEsc).join(", ")}</span></div>`).join("") : `<p class="dim">No contacts right now.</p>`;
     }
+    h += `<div class="pn-credit">Times are in your local time. Storm forecasts are experimental; NOAA issues the official ones.</div><div class="pn-credit">Data: NASA JPL CNEOS, NASA CCMC DONKI, NASA/JPL DSN Now</div>`;
     if (h !== this._earthHtml) {
       this._earthHtml = h;
       this._earthEl.innerHTML = h;
@@ -1499,6 +1700,7 @@ let SunX = {
       return { id, pos: sun.pos.clone(), safeRadius: R * 1.3, viewDistance: R * 7, viewDir: V.applyAxisAngle(sun.pole, 35 * SUNX_D).normalize(), focus: 2, openPanel: false, showLabel: false, sunView: SUN_VIEWS.findIndex((v) => v.mag) };
     }
     if (id === "sun:flare:latest") {
+      if (state.showFlares === false) return null;
       const t = sky.date.getTime();
       // A located flare that has started and peaked within the last 24 h.
       const f = this._flareList(t).filter((x) => x.carr && (isFinite(x.begin) ? x.begin : x.peak) <= t && t - (isFinite(x.peak) ? x.peak : x.begin) < 864e5).sort((a, b) => (b.peak || b.begin) - (a.peak || a.begin))[0];
@@ -1507,6 +1709,7 @@ let SunX = {
       return { id, pos: sun.pos.clone().addScaledVector(dir, R), safeRadius: R * 0.2, viewDistance: R * 1.6, viewDir: dir.clone().add(sun.E).normalize(), focus: 2, openPanel: false, showLabel: true, flare: { cls: f.cls, peak: f.peak } };
     }
     if (id === "cme:current") {
+      if (state.showStorms === false) return null;
       // The one heading for the Earth if any, else the newest.
       const t = sky.date.getTime();
       const all = (this.cmesNow || []).filter((x) => x.dirW);
@@ -1543,7 +1746,7 @@ let SunX = {
 };
 // The CME clouds follow the Sun's on/off switch.
 let settings0 = function settings0(S) {
-  return !(S._settings && S._settings.showSun === false);
+  return state.showStorms !== false && !(S._settings && S._settings.showSun === false);
 };
 // Panels: the Earth's (flybys + storms + DSN), each craft's DSN contact and
 // storm line, Mars's storm line.
@@ -1557,7 +1760,7 @@ let sunxPanelsInit = function sunxPanelsInit() {
     const x = prevEarth ? prevEarth() : null;
     const kids = [x && x.node, SunX._earthNode()].filter(Boolean);
     if (kids.length !== wrap.childNodes.length || kids.some((k, i) => wrap.childNodes[i] !== k)) wrap.replaceChildren(...kids);
-    return { title: x ? x.title : "Earth", node: wrap };
+    return { title: "Earth", node: wrap };
   };
   for (const c of S.list) {
     if (c.cfg.group === "sb") continue;

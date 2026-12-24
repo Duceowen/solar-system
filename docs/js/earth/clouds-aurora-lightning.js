@@ -11,12 +11,8 @@
     `
 precision highp float;
 uniform sampler2D uCloudMap;
-uniform sampler2D uFlow;
-uniform sampler2D uWind;
-uniform sampler2D uModel;
 uniform sampler2D uPrecip;
-uniform float uAge;
-uniform float uAdvect;
+uniform float uDepth;
 uniform float uOpacity;
 uniform float uSource;
 uniform float uPrecipOn;
@@ -30,13 +26,8 @@ varying float vLat;
 varying float vLon;
 ${LOG_FRAG}
 ${MOON_ECLIPSE}
-// The weather-model grid: 15 degree cells, rows from 75 S to 75 N, columns
-// from 180 W, one texel per sample point.
-vec2 gridUv() {
-  float lo = degrees(vLon);
-  float la = degrees(vLat);
-  return vec2((lo + 180.0) / 360.0 + 0.5 / 24.0, ((la + 75.0) / 15.0 + 0.5) / 11.0);
-}
+${EARTH_TONE}
+${CLOUD_DRIFT}
 float chash(vec3 p) {
   p = fract(p * 0.3183099 + 0.1);
   p *= 17.0;
@@ -64,13 +55,8 @@ float modelCloud(float cover) {
   return c * c * (0.55 + 0.2 * cnoise(q * 90.0));
 }
 void main() {
-  float mask0 = texture2D(uCloudMap, vUv).g;
-  vec2 wind = (texture2D(uWind, gridUv()).rg - 0.5) * 0.04;
-  vec2 matched = (texture2D(uFlow, vUv).rg - 0.5) * 0.04;
-  vec2 flow = mix(wind, matched, mask0);
-  float hours = min(uAge, 2.0) * uAdvect;
   // The texture wraps in u; fract() here broke mip selection into a seam.
-  vec2 uv = vUv - flow * hours;
+  vec2 uv = vUv - cloudDrift(texture2D(uCloudMap, vUv).g);
   float satOp = texture2D(uCloudMap, uv).r;
   float mask = texture2D(uCloudMap, uv).g;
   float model = modelCloud(texture2D(uModel, gridUv()).r);
@@ -80,18 +66,49 @@ void main() {
   // than the model), the model only where they do not reach, near the poles.
   else if (uSource < 0.5) op = mix(model * 0.7, satOp, mask);
   vec3 L = normalize(uSunDir);
-  float mu = dot(normalize(vNormal), L);
+  vec3 Ng = normalize(vNormal);
+  float mu = dot(Ng, L);
   // Cloud tops sit kilometres up, so they stay lit a little past the ground
   // terminator, and catch the same reddened low sun.
   float day = smoothstep(-0.035, 0.22, mu);
   vec3 ext = vec3(0.010, 0.024, 0.058);
   vec3 sunTint = exp(-ext / (max(mu, 0.0) + 0.045)) / exp(-ext / 1.045);
+  float dens = 1.0 - exp(-op * 2.0);
+  dens /= 1.0 - exp(-2.0);
+  float lit = pow(clamp((mu + 0.03) / 1.03, 0.0, 1.0), 0.65);
+  // Depth. The map is infrared: the colder a top, the higher it is, so the
+  // same value that says how thick the cloud is gives its height (0-12 km).
+  // Slopes facing the Sun are brighter, and taller tops shade what is behind.
+  if (uDepth > 0.5 && mu > -0.05 && op > 0.02 && uSource < 1.5) {
+    vec3 Tr = cross(vec3(0.0, 1.0, 0.0), Ng);
+    vec3 T = Tr / max(length(Tr), 1e-4);
+    vec3 B = cross(Ng, T);
+    float footKm = max(fwidth(vLat), 0.0) * 6371.0;
+    float e = max(9.0, footKm * 1.2);
+    vec2 de = kmToUv(vec2(e, 0.0)), dn = kmToUv(vec2(0.0, e));
+    vec2 slope = vec2(texture2D(uCloudMap, uv + de).r - texture2D(uCloudMap, uv - de).r,
+                      texture2D(uCloudMap, uv + dn).r - texture2D(uCloudMap, uv - dn).r) * 12.0 / (2.0 * e);
+    vec3 Nc = normalize(Ng - (T * slope.x + B * slope.y) * 1.6);
+    lit = clamp(lit + (dot(Nc, L) - mu) * 0.75, 0.0, 1.15);
+    vec2 sunEN = vec2(dot(L, T), dot(L, B));
+    float across = max(length(sunEN), 1e-3);
+    float rise = max(mu, 0.02) / across;
+    float block = 0.0;
+    for (int i = 1; i <= 3; i++) {
+      float km = max(14.0, footKm * 1.5) * float(i * i) * 0.6;
+      float top = texture2D(uCloudMap, uv + kmToUv(sunEN / across * km)).r;
+      block = max(block, smoothstep(0.0, 4.0, (top - op) * 12.0 - km * rise));
+    }
+    lit *= 1.0 - 0.5 * block;
+  }
+  // Thin cloud is greyer and lets the ground through; thick cloud is white.
+  vec3 body = mix(vec3(0.62, 0.66, 0.72), vec3(0.93, 0.94, 0.95), dens);
+  vec3 sun = body * (sunTint * lit + vec3(0.07, 0.09, 0.13) * day);
   // In the Moon's shadow the cloud tops lose their sunlight too.
-  // Scaled like the ground beneath, so thin cloud doesn't turn into a grey veil.
-  vec3 col = mix(vec3(0.20, 0.23, 0.30), vec3(0.94, 0.96, 0.98) * sunTint, day);
-  col *= mix(1.0, moonEclipse(vWorld, L), day);
-  float moon = uMoonBright * max(dot(normalize(vNormal), normalize(uMoonDir)), 0.0);
-  col += vec3(0.10, 0.12, 0.16) * moon * (1.0 - day);
+  sun *= mix(1.0, moonEclipse(vWorld, L), day);
+  float moon = uMoonBright * max(dot(Ng, normalize(uMoonDir)), 0.0);
+  vec3 nightC = vec3(0.028, 0.038, 0.066) + vec3(0.030, 0.040, 0.062) * moon;
+  vec3 col = earthTone(sun + nightC * (1.0 - day));
   if (uPrecipOn > 0.5) {
     float s = sin(vLat);
     float yN = 0.5 - log((1.0 + s) / max(1e-3, 1.0 - s)) / (12.5663706);
@@ -99,14 +116,10 @@ void main() {
     float x = fract((vLon + 3.14159265) / 6.2831853);
     vec4 pr = texture2D(uPrecip, vec2(x, v));
     col = mix(col, vec3(0.45, 0.82, 1.0), pr.a * 0.75);
-    op = max(op, pr.a * 0.45);
+    dens = max(dens, pr.a * 0.6);
   }
-  // The ground texture is cloud-free now, so this layer carries all the cloud.
-  // Thick cold tops read as solid white; thin cirrus stays see-through.
-  float dens = (1.0 - exp(-op * 2.4)) / (1.0 - exp(-2.4));
-  col *= mix(0.86, 1.0, dens);
   float alpha = dens * uOpacity * mix(0.30, 0.97, day);
-  if (alpha < 0.015) discard;
+  if (alpha < 0.01) discard;
   gl_FragColor = vec4(col, alpha);
   logFrag();
 }
@@ -145,6 +158,7 @@ void main() {
           uPrecip: { value: this.precip },
           uAge: { value: 0 },
           uAdvect: { value: 1 },
+          uDepth: { value: q > 0 ? 1 : 0 },
           uOpacity: { value: 0.85 },
           uSource: { value: 0 },
           uPrecipOn: { value: 0 },
@@ -329,16 +343,25 @@ void main() {
       this.mat.uniforms.uPrecipOn.value = settings.showPrecip ? 1 : 0;
       this.mat.uniforms.uMoonBright.value = sky2.moonBright;
       this.mesh.visible = settings.showClouds && settings.cloudOpacity > 0.01;
+      // The ground draws these clouds' shadows, and its glint uses the wind.
+      const g = this.earth.surf && this.earth.surf.uniforms;
+      if (g) {
+        g.uFlow.value = this.flow;
+        g.uWind.value = this.wind;
+        g.uModel.value = this.model;
+        g.uAge.value = this.mat.uniforms.uAge.value;
+        g.uAdvect.value = this.mat.uniforms.uAdvect.value;
+      }
       if (settings.showPrecip && !this._precipAt) this._loadPrecip();
     }
-    // Open-Meteo's cloud cover and 500 hPa wind on a 15 degree grid, in one
+    // Open-Meteo's cloud cover, 10 m and 500 hPa wind on a 15 degree grid, in one
     // request for all 264 points. Shared by the displays through storage.
     async _modelLoop() {
-      const key = "earthwall-cloud-model3";
+      const key = "earthwall-cloud-model4";
       const W = MODEL_LONS.length;
       const H = MODEL_LATS.length;
       const apply = (m) => {
-        writeModel(this.model, m.cover);
+        writeModel(this.model, m.cover, m.w10);
         writeFlow(this.wind, m.wind, W, H);
       };
       try {
@@ -356,7 +379,7 @@ void main() {
           la.push(lat);
           lo.push(lon);
         }
-        const url = `https://api.open-meteo.com/v1/forecast?latitude=${la.join(",")}&longitude=${lo.join(",")}&hourly=cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_500hPa,wind_direction_500hPa&forecast_hours=1&timezone=UTC`;
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${la.join(",")}&longitude=${lo.join(",")}&hourly=cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_500hPa,wind_direction_500hPa,wind_speed_10m&wind_speed_unit=kmh&forecast_hours=1&timezone=UTC`;
         const res = await fetch(url);
         if (!res.ok) throw new Error(`Open-Meteo clouds: HTTP ${res.status}`);
         const data = await res.json();
@@ -364,6 +387,7 @@ void main() {
         if (list.length !== W * H) throw new Error(`Open-Meteo clouds: ${list.length} of ${W * H} points`);
         const cover = MODEL_LATS.map(() => MODEL_LONS.map(() => 0));
         const wind = MODEL_LATS.map(() => MODEL_LONS.map(() => [0, 0]));
+        const w10 = MODEL_LATS.map(() => MODEL_LONS.map(() => 0));
         list.forEach((d, k) => {
           const j = Math.floor(k / W);
           const i = k % W;
@@ -376,11 +400,13 @@ void main() {
           const mid = f(h.cloud_cover_mid);
           const hi = f(h.cloud_cover_high);
           cover[j][i] = 1 - (1 - lo) * (1 - mid) * (1 - 0.35 * hi);
+          const sfc = h.wind_speed_10m && h.wind_speed_10m[0];
+          if (Number.isFinite(sfc)) w10[j][i] = Math.round(sfc / 3.6 * 10) / 10;
           const spd = h.wind_speed_500hPa && h.wind_speed_500hPa[0];
           const dir = h.wind_direction_500hPa && h.wind_direction_500hPa[0];
           if (Number.isFinite(spd) && Number.isFinite(dir)) wind[j][i] = windToUv(spd, dir, MODEL_LATS[j]);
         });
-        const m = { t: Date.now(), cover, wind };
+        const m = { t: Date.now(), cover, wind, w10 };
         apply(m);
         try {
           localStorage.setItem(key, JSON.stringify(m));
@@ -547,7 +573,8 @@ void main() {
   // Rows go south to north, as the texture's v does (row 0 is the bottom).
   // (The old version wrote them north to south, so the model's clouds were
   // upside down: the Southern Ocean's overcast lay over the Arctic.)
-  let writeModel = function writeModel(tex, grid) {
+  // Red: cloud cover. Green: 10 m wind, 0-25 m/s (0 = not known).
+  let writeModel = function writeModel(tex, grid, w10) {
     const H = grid.length;
     const W = grid[0].length;
     if (tex.image.width !== W || tex.image.height !== H) return;
@@ -557,8 +584,8 @@ void main() {
         const i = (y * W + x) * 4;
         const v = Math.max(0, Math.min(1, grid[y][x]));
         data[i] = v * 255;
-        data[i + 1] = v * 255;
-        data[i + 2] = v * 255;
+        data[i + 1] = w10 && w10[y][x] > 0 ? Math.max(2, Math.min(255, w10[y][x] / 25 * 255)) : 0;
+        data[i + 2] = 0;
         data[i + 3] = 255;
       }
     }

@@ -96,6 +96,8 @@ let BodyMenu = {
     document.head.appendChild(st);
   },
   noteVisit(x) {
+    // Picked a place by hand: a live item's info panel closes.
+    if (typeof x !== "string") TourCheck.closePanel();
     this.recent = [x, ...this.recent.filter((r) => r !== x)].slice(0, 5);
     try {
       localStorage.setItem("rte.recent", JSON.stringify(this.recent));
@@ -261,8 +263,9 @@ let targetShot = function targetShot(id) {
 let goToTarget = function goToTarget(rig, settings, id) {
   const t = typeof getTourTarget === "function" ? getTourTarget(id) : null;
   if (!t) return false;
-  if (t.focus != null) settings.focus = t.focus;
+  settings.focus = TourCheck.focusFor(t);
   rig.startShot(targetShot(id), 5, true);
+  TourCheck.openPanel(id, t);
   return true;
 };
 

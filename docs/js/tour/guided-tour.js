@@ -48,19 +48,18 @@ let GuidedTour = {
     for (const [f, k] of Object.entries(FOCUS_PLANETS)) if (k === name) return +f;
     return null;
   },
-  // Can this stop be visited now?
-  _usable(s) {
-    if (s.body) {
-      const f = this.focusOf(s.body);
-      if (f === null) return false;
-      if (s.body === "sun" || s.body === "earth") return true;
-      if (s.body === "moon") return !!(this.rig.moon && this.rig.moon.mesh.visible);
-      return !!(this.rig.planets && this.rig.planets[s.body]);
-    }
+  // Can this stop be visited now, with something real to see or read there?
+  // (TourCheck, tour-targets.js: "ok", "wait" while its map loads, or "no".)
+  _check(s, load) {
     try {
-      return !!getTourTarget(s.target);
-    } catch (_) {
-      return false;
+      if (s.body && this.focusOf(s.body) === null) return TourCheck.no("not loaded");
+      const r = s.body ? TourCheck.body(s.body, this.settings, s.view, load) : TourCheck.target(s.target, this.settings, load);
+      // No picture of it: its own words must be there to read.
+      if (r.s !== "no" && !this._text(s) && !r.real) return TourCheck.no("no info");
+      return r;
+    } catch (err) {
+      if (typeof note === "function") note(err);
+      return TourCheck.no("error");
     }
   },
   // from: index of the first stop (0, the Sun, from the button).
@@ -71,7 +70,10 @@ let GuidedTour = {
     this._cur = null;
     this.active = true;
     this.skipped = [];
+    this.skipWhy = {};
     this.visited = [];
+    this.leg = null;
+    this._waitFrom = 0;
     this._views = Object.assign({}, r.views);
     r.tourHold = true;
     r.guided = true;
@@ -93,18 +95,34 @@ let GuidedTour = {
     r.guided = false;
     r.moved = true;
     r._touch();
+    TourCheck.closePanel();
     this._caption("");
     if (this.btn) this.btn.classList.remove("on");
   },
   _next() {
     for (;;) {
+      const s = this.stops[this.i + 1];
+      if (!s) return this.stop(false);
+      // Checked just before leaving. Its map still loading: wait here for up
+      // to 8 s (this is called again each frame), then on to the one after.
+      const r = this._check(s, true);
+      if (r.s === "wait" && this.leg) {
+        const now = performance.now();
+        if (!this._waitFrom) this._waitFrom = now;
+        if (now - this._waitFrom < 8e3) return;
+      }
+      this._waitFrom = 0;
       this.i++;
-      if (this.i >= this.stops.length) return this.stop(false);
-      const s = this.stops[this.i];
-      if (this._usable(s)) break;
-      this.skipped.push(s.body || s.target);
+      if (r.s === "ok" || r.s === "wait" && !this.leg) break;
+      this._skip(s, r.why);
     }
     this._leg(this.stops[this.i]);
+    // The maps of the two after it start loading now.
+    for (let k = 1; k <= 2; k++) if (this.stops[this.i + k]) this._check(this.stops[this.i + k], true);
+  },
+  _skip(s, why) {
+    this.skipped.push(s.body || s.target);
+    this.skipWhy[s.body || s.target] = why;
   },
   // The camera pose wanted at a stop (world frame), given the rig's own pose
   // for its body this frame.
@@ -113,13 +131,21 @@ let GuidedTour = {
     const t = getTourTarget(s.target) || this._lastT;
     if (!t) return null;
     this._lastT = t;
-    const d = Math.max(t.viewDistance || 0, (t.safeRadius || 0) * 1.3);
-    return { pos: t.pos.clone().addScaledVector(t.viewDir, d), look: t.pos.clone() };
+    let d = Math.max(t.viewDistance || 0, (t.safeRadius || 0) * 1.3), dir = t.viewDir;
+    // A spacecraft seen up close (its 3D model), from its sunlit side.
+    const c = s.view && s.view.km > 0 && Spacecraft.byKey(s.target);
+    if (c) {
+      d = Math.max(s.view.km, (t.safeRadius || 0) * 1.3);
+      dir = t.viewDir.clone().addScaledVector(c.sunDir, -t.viewDir.dot(c.sunDir));
+      dir = dir.lengthSq() > 1e-6 ? dir.normalize().addScaledVector(c.sunDir, 0.8).normalize() : c.sunDir.clone();
+    }
+    return { pos: t.pos.clone().addScaledVector(dir, d), look: t.pos.clone() };
   },
   _leg(s) {
     const r = this.rig, st = this.settings;
     this._lastT = null;
     this._caption("");
+    TourCheck.closePanel();
     // The last stop's point, followed as it moves (everything sweeps round
     // the Earth-fixed world frame), so the flight leaves it smoothly.
     const prevS = this._cur;
@@ -153,7 +179,7 @@ let GuidedTour = {
       st.focus = this.focusOf(key);
     } else {
       const t = getTourTarget(s.target);
-      if (t && t.focus != null) st.focus = t.focus;
+      if (t) st.focus = TourCheck.focusFor(t);
     }
     const cam = r.camera;
     const from = {
@@ -357,6 +383,7 @@ let GuidedTour = {
     L.up.copy(up.applyQuaternion(new Quaternion().slerp(q, step)).normalize());
   },
   _holdFor(L) {
+    if (L.gone) return 0;
     // The Earth waits for its map before the clock starts: the base map
     // (sharp at the tour's distance) and any close-up imagery on its way
     // (none is fetched from that far out: "idle").
@@ -397,8 +424,16 @@ let GuidedTour = {
     return { pos: end.pos, look: end.look, up: L.up };
   },
   _arrive(L) {
+    // What it was for went away during the flight: straight on.
+    const r = this._check(L.s, true);
+    if (r.s === "no") {
+      L.gone = true;
+      return this._skip(L.s, r.why);
+    }
     this.visited.push(L.s.body || L.s.target);
     this._caption(this._text(L.s));
+    // A target's own info panel (a comet's, a belt's, a volcano's).
+    if (L.s.target) TourCheck.openPanel(L.s.target, getTourTarget(L.s.target) || this._lastT);
   },
   _text(s) {
     let c = s.caption || "";

@@ -190,6 +190,15 @@ float sunMap(vec3 p, out float w) {
   }
   return v / uMapQuiet;
 }
+// The map blurred to about the live photo's sharpness.
+float sunMapSoft(vec3 p) {
+  vec3 l = uRotT * p;
+  float lat = asin(clamp(l.y, -1.0, 1.0));
+  float s2 = sin(lat);
+  s2 *= s2;
+  float lon = atan(-l.z, l.x) - radians(14.713 - 2.396 * s2 - 1.787 * s2 * s2 - 0.9856) * uMapDt;
+  return textureLod(uMap, vec2(lon / 6.2831853 + 0.5, lat / 3.14159265 + 0.5), 2.0).r / uMapQuiet;
+}
 `
   );
   let SUN_FRAG = (
@@ -254,7 +263,11 @@ void main() {
     // up), and faculae, bright toward the limb around active regions.
     float m1 = 1.0 - muc;
     float I = 1.0 - 0.47 * m1 - 0.23 * m1 * m1;
-    I *= mix(0.97 + 0.03 * sn3(p * 420.0), 0.8 + 0.3 * granCells(p * 700.0) * (0.8 + 0.2 * sn3(p * 90.0)), uDetail);
+    // Granulation only where its cells are wider than a pixel or two: smaller
+    // ones would turn into static.
+    float cellPx = 1.0 / max(length(fwidth(p)) * 700.0, 1e-4);
+    float gran = smoothstep(1.6, 5.0, cellPx);
+    I *= mix(1.0, 0.86 + 0.2 * granCells(p * 700.0) * (0.8 + 0.2 * sn3(p * 90.0)), uDetail * gran);
     I *= spot;
     I *= mix(1.0, clamp(mv, 0.0, 1.35), mw * (1.0 - obs));
     I *= 1.0 + 0.4 * act * m1 * m1 * (0.5 + 0.8 * sn3(p * 180.0));
@@ -265,16 +278,20 @@ void main() {
       vec3 a = texCR(uA, imgUv(xy, uGA), uSzA);
       float l = dot(a, vec3(0.3333));
       float ldE = 0.3 + 0.7 * max(mu, 0.05);
-      I *= mix(1.0, clamp(l * uGain / ldE, 0.0, 1.35), obs);
+      float live = clamp(l * uGain / ldE, 0.0, 1.35);
+      // The 360-degree map is made from much larger photos: its fine detail
+      // (against its own blur) sharpens the live picture's sunspots.
+      live *= mix(1.0, clamp(mv / max(sunMapSoft(p), 0.05), 0.35, 1.25), mw);
+      I *= mix(1.0, live, obs);
     }
     // Colour: whiter at the centre, deepening to orange at the limb. The
-    // solar filter is the warm, dimmer yellow-orange that is easy to look at.
+    // solar filter is a warm yellow, deep orange at the edge.
     vec3 cWhite = mix(vec3(1.0, 0.64, 0.34), vec3(1.0, 0.95, 0.86), pow(muc, 0.45)) * 0.88;
-    vec3 cFilt = mix(vec3(0.66, 0.16, 0.01), vec3(1.0, 0.77, 0.32), pow(muc, 0.6)) * 0.64;
+    vec3 cFilt = mix(vec3(0.95, 0.27, 0.02), vec3(1.0, 0.86, 0.47), pow(muc, 0.75));
     // Through the filter the limb darkening shows more strongly.
-    col = mix(vec3(I), vec3(pow(I, 1.35)), uFilter) * mix(cWhite, cFilt, uFilter);
-    if (img && uHasC > 0.5) {
-      // Flares: where the hot 131 A plasma is brightest, add a glow.
+    col = mix(vec3(I), vec3(pow(I, 1.2)), uFilter) * mix(cWhite, cFilt, uFilter);
+    if (img && uHasC > 0.5 && uFl[0].w > 0.0) {
+      // During a flare: where the hot 131 A plasma is brightest, add a glow.
       vec3 f = texture2D(uC, imgUv(xy, uGC)).rgb;
       float fl = smoothstep(0.78, 0.98, max(f.r, max(f.g, f.b))) * smoothstep(0.3, 0.5, mu);
       col = min(vec3(1.0), col + fl * mix(vec3(1.0, 0.96, 0.9), vec3(1.0, 0.8, 0.45), uFilter) * 0.55);
@@ -353,17 +370,58 @@ void main() {
     // pearly inner corona.
     if (uHasB > 0.5) {
       vec3 b = texCR(uB, imgUv(xy, uGB), uSzB);
-      // Only the bright, discrete features: the even glow of the
-      // chromosphere just above the limb is a thin rim, not a broad halo.
-      float pr = smoothstep(0.5, 0.9, max(b.r, max(b.g, b.b)));
-      float rim = exp(-(r - 1.0) * 90.0);
-      col += (pr * 0.55 + rim * 0.35) * vec3(1.0, 0.3, 0.4);
+      // The picture's faint, even glow is dark red only; the loops and flames
+      // themselves show in its green too. So green gives their real shapes
+      // and brightness, without the glow between them.
+      float g = max(b.g - 0.05, 0.0) / 0.6;
+      float pr = pow(min(g, 1.3), 1.25);
+      float rim = exp(-(r - 1.0) * 110.0);
+      col += pr * mix(vec3(0.95, 0.2, 0.16), vec3(1.0, 0.62, 0.5), min(g, 1.0)) + rim * 0.3 * vec3(1.0, 0.35, 0.3);
     }
-    col += mix(vec3(1.0, 0.97, 0.92), vec3(1.0, 0.7, 0.3), uFilter) * mix(0.22, 0.14, uFilter) * exp(-(r - 1.0) * 6.0);
   } else if (uHasA > 0.5) {
     col = texCR(uA, imgUv(xy, uGA), uSzA);
   }
   gl_FragColor = vec4(col * edge * uShow, 1.0);
+  logFrag();
+}
+`
+  );
+  // The Sun's glare and its outer corona: SOHO's LASCO C2 picture (2.2 to 6
+  // solar radii; its disc hides the rest, where the innermost brightness it
+  // does see is carried on down to the limb), in the pearly white of a total
+  // eclipse. uCor: brightness by angle (across) and distance (up, 1 to 6).
+  let SUN_CORONA_R = 6;
+  let SUN_CORONA_FRAG = (
+    /* glsl */
+    `
+${SUN_COMMON}
+uniform vec3 uC0;
+uniform sampler2D uCor;
+uniform float uHasCor;
+varying vec3 vWorld;
+${LOG_FRAG}
+void main() {
+  vec3 d = (vWorld - uC0) / ${SUN_R.toFixed(1)};
+  float r = length(d);
+  if (r < 0.98 || r > ${SUN_CORONA_R.toFixed(1)}) discard;
+  vec3 V = normalize(cameraPosition - uC0);
+  float s = sign(dot(cross(uN, uE), uRt));
+  vec3 Np = normalize(uN - V * dot(uN, V) + 1e-5);
+  vec3 Rp = s * cross(Np, V);
+  float a = atan(dot(d, Np), dot(d, Rp)) / 6.2831853;
+  float x = r - 1.0;
+  float out1 = 1.0 - smoothstep(4.0, 5.9, r);
+  vec3 col = mix(vec3(1.0, 0.93, 0.82), vec3(1.0, 0.72, 0.36), uFilter) * (0.13 * exp(-x * 9.0) + 0.028 * exp(-x * 2.2));
+  if (uHasCor > 0.5) {
+    float u1 = fract(a), u2 = fract(a + 0.5) - 0.5;
+    float c = texture2D(uCor, vec2(fwidth(u1) <= fwidth(u2) + 1e-6 ? u1 : u2, x / ${(SUN_CORONA_R - 1).toFixed(1)})).r;
+    // Bright streamers are held down, so no single one becomes a beam.
+    c = c / (1.0 + 1.6 * c);
+    col += vec3(0.95, 0.95, 1.0) * c * (0.16 * exp(-x * 1.1) + 0.07);
+  }
+  // Half a level of noise, so the long fade shows no steps.
+  col += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+  gl_FragColor = vec4(max(col, 0.0) * out1 * uShow, 1.0);
   logFrag();
 }
 `
@@ -450,7 +508,20 @@ void main() {
       materials.push(this.haloMat);
       this.halo = new Mesh(new PlaneGeometry(2 * 1.62 * SUN_R, 2 * 1.62 * SUN_R), this.haloMat);
       this.halo.frustumCulled = false;
-      this.group.add(this.mesh, this.halo);
+      uniforms.uCor = { value: null };
+      uniforms.uHasCor = { value: 0 };
+      this.coronaMat = new ShaderMaterial({
+        uniforms,
+        vertexShader: SUN_HALO_VERT,
+        fragmentShader: SUN_CORONA_FRAG,
+        transparent: true,
+        depthWrite: false,
+        blending: AdditiveBlending
+      });
+      materials.push(this.coronaMat);
+      this.corona = new Mesh(new PlaneGeometry(2 * SUN_CORONA_R * SUN_R, 2 * SUN_CORONA_R * SUN_R), this.coronaMat);
+      this.corona.frustumCulled = false;
+      this.group.add(this.mesh, this.halo, this.corona);
       parent.add(this.group);
       this._next = {};
       this.radius = SUN_R;
@@ -509,6 +580,9 @@ void main() {
       this.group.visible = settings.showSun !== false && (dist < sunDist * 0.8 || !!(rig2 && rig2.body === "roadster"));
       if (this.group.visible) {
         this.halo.quaternion.copy(camera2.quaternion);
+        this.corona.quaternion.copy(camera2.quaternion);
+        // In visible light only: the ultraviolet pictures have their own.
+        this.corona.visible = v.layer === 0 && !v.mag;
         this._refresh(settings);
         // How far the main image is blown up: its pixel against a screen
         // pixel at the surface. Granulation fades in once it is magnified.
@@ -527,9 +601,89 @@ void main() {
       if (typeof SunX !== "undefined") SunX.sunUpdate(this, sky2, settings, camera2, rig2);
       this._panel(panel);
     }
+    // The newest LASCO C2 picture, unrolled into angle and distance.
+    async _loadCorona() {
+      try {
+        const list = await (await fetch(`${SWPC}/products/animations/lasco-c2.json`, { cache: "no-store" })).json();
+        const last = list[list.length - 1];
+        if (!last || !last.url) throw new Error("Sun: no LASCO C2 image listed");
+        const st = /(\d{4})(\d\d)(\d\d)_(\d\d)(\d\d)_c2/.exec(last.url);
+        const time = st ? Date.UTC(+st[1], +st[2] - 1, +st[3], +st[4], +st[5]) : Date.now();
+        if (this._corUrl === last.url || Date.now() - time > 2 * 864e5) return;
+        const res = await fetch(SWPC + last.url);
+        if (!res.ok) throw new Error(`Sun: LASCO C2 HTTP ${res.status}`);
+        const bmp = await createImageBitmap(await res.blob());
+        const c = document.createElement("canvas");
+        const W = c.width = bmp.width, H = c.height = bmp.height;
+        const g = c.getContext("2d", { willReadFrequently: true });
+        g.drawImage(bmp, 0, 0);
+        bmp.close();
+        const px = g.getImageData(0, 0, W, H).data;
+        // 23.8 arcsec per pixel at 512; the Sun's centre as LASCO marks it.
+        const k = W / 512, cx = 256 * k, cy = 259.4 * k, R1 = 959.63 / 23.8 / (this.distAU || 1) * k;
+        const at = (x, y) => {
+          const i = (Math.min(H - 1, Math.max(0, Math.round(y))) * W + Math.min(W - 1, Math.max(0, Math.round(x)))) * 4;
+          return (px[i] + px[i + 1] + px[i + 2]) / 765;
+        };
+        const NA = 720, NR = 160, IN = 2.45;
+        const val = new Float32Array(NA * NR);
+        const m = new Array(9);
+        for (let j = 0; j < NR; j++) {
+          const r = 1 + (SUN_CORONA_R - 1) * j / (NR - 1);
+          if (r < IN) continue;
+          for (let i = 0; i < NA; i++) {
+            const a = i / NA * 2 * Math.PI, x = cx + Math.cos(a) * r * R1, y = cy - Math.sin(a) * r * R1;
+            // The middle of nine: takes the stars and cosmic-ray dots out.
+            for (let q = 0; q < 9; q++) m[q] = at(x + (q % 3 - 1) * 1.5 * k, y + ((q / 3 | 0) - 1) * 1.5 * k);
+            m.sort((p, q) => p - q);
+            val[j * NA + i] = m[4];
+          }
+        }
+        // Inside the hidden part: the innermost seen ring, a little smoothed.
+        const j0 = Math.ceil((IN - 1) / (SUN_CORONA_R - 1) * (NR - 1));
+        const ring = new Float32Array(NA);
+        for (let i = 0; i < NA; i++) {
+          let s = 0;
+          for (let w = -4; w <= 4; w++) for (let q = 0; q < 4; q++) s += val[(j0 + q) * NA + (i + w + NA) % NA];
+          ring[i] = s / 36;
+        }
+        for (let j = 0; j < j0 + 4; j++) {
+          const f = Math.max(0, (j - j0) / 4);
+          for (let i = 0; i < NA; i++) val[j * NA + i] = val[j * NA + i] * f + ring[i] * (1 - f);
+        }
+        // Above the dark sky between the streamers.
+        const sorted = Array.from(ring).sort((p, q) => p - q);
+        const lo = sorted[NA * 0.08 | 0] * 0.8, hi = Math.max(lo + 0.12, sorted[NA * 0.97 | 0]);
+        const data = new Uint8Array(NA * NR * 4);
+        for (let i = 0; i < val.length; i++) {
+          const b = Math.round(clamp2((val[i] - lo) / (hi - lo), 0, 1) * 255);
+          data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = b;
+          data[i * 4 + 3] = 255;
+        }
+        const tex = new DataTexture(data, NA, NR, RGBAFormat, UnsignedByteType);
+        tex.colorSpace = NoColorSpace;
+        tex.wrapS = RepeatWrapping;
+        tex.wrapT = ClampToEdgeWrapping;
+        tex.minFilter = LinearFilter;
+        tex.magFilter = LinearFilter;
+        tex.needsUpdate = true;
+        const u = this.uniforms;
+        if (u.uCor.value) u.uCor.value.dispose();
+        u.uCor.value = tex;
+        u.uHasCor.value = 1;
+        this._corUrl = last.url;
+        sources.sun_corona = { label: "SOHO LASCO C2 (the Sun's corona)", detail: "Latest frame", time: new Date(time), license: "Courtesy of SOHO/LASCO consortium. SOHO is a project of international cooperation between ESA and NASA. Via NOAA SWPC" };
+      } catch (err) {
+        note(err);
+      }
+    }
     // Fetch what the chosen imagery needs, keeping each fresh.
     _refresh(settings) {
       const now = Date.now();
+      if ((settings.sunLayer | 0) === 0 && (this._next.corona || 0) < now) {
+        this._next.corona = now + 12 * 60e3;
+        this._loadCorona();
+      }
       const mode = SUN_MODES[settings.sunLayer | 0] || SUN_MODES[0];
       const u = this.uniforms;
       const slots = [["uA", "uGA", "uHasA"], ["uB", "uGB", "uHasB"], ["uC", "uGC", "uHasC"]];
@@ -840,7 +994,7 @@ void main() {
       // The clock is the box's first line: room for it, as tall as it is.
       if (show) {
         const ck = document.getElementById("clock");
-        const pad = ck && ck.offsetHeight && getComputedStyle(ck).display !== "none" ? ck.offsetHeight + 22 : 12;
+        const pad = ck && ck.offsetHeight && !PanelDrag.moved("solar") && getComputedStyle(ck).display !== "none" ? ck.offsetHeight + 22 : 12;
         if (pad !== this._padTop) {
           this._padTop = pad;
           el.style.paddingTop = pad + "px";
@@ -876,14 +1030,14 @@ void main() {
       const kp = sources.kp ? `<div class="row"><span>Geomagnetic Kp</span><span>${esc(sources.kp.value)}</span></div>` : "";
       const al = x.alerts.length ? x.alerts.map((a) => `<div class="dim">${esc(a.time)} UTC · ${esc(a.text)}</div>`).join("") : "";
       const back = this.map ? "Far side: NASA SDO images from the last 27 days" : "Far side: simulated";
-      el.innerHTML = `<h3>Solar weather · live</h3>
+      el.innerHTML = `<h3 title="Drag to move, double-click to put back">Solar weather · live</h3>
         <div class="now">${esc(x.now)}<small>GOES X-ray · ${arrow}</small></div>
         <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${grid}<path d="${path}" fill="none" stroke="rgb(255,190,110)" stroke-width="1.5"/></svg>
         <div class="dim" style="font-size:12px;margin-top:-2px">last 6 hours</div>
         ${act}
         <div style="margin-top:6px">Flares, last 24 h</div>${list}
         <div style="margin-top:6px">${wind}${kp}</div>${al}
-        <div class="dim" style="margin-top:6px;font-size:12px">${back}</div>${extra}`;
+        ${extra}<div class="pn-credit">${back}</div>${this.corona && this.corona.visible && this.uniforms.uHasCor.value ? `<div class="pn-credit">Corona: SOHO/LASCO (ESA and NASA)</div>` : ""}`;
     }
     // Active regions where they are now: the list is for 00 UTC, and the Sun
     // turns about 13.2 degrees a day as we see it (faster at the equator).

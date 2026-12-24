@@ -1,17 +1,32 @@
   // src/scene/sky.js
+  // Stars. Brightness follows magnitude: the peak is the star's real flux put
+  // through the screen's 2.2 gamma, up to full white at magnitude 2. Brighter
+  // stars cannot go past white, so they get a wider core and a soft glow.
+  // The core is a Gaussian never narrower than 2 drawn pixels (1.8 screen
+  // pixels), and faint stars dim instead of shrinking: a star then gives the
+  // same total light wherever it falls on the pixel grid, so it cannot flicker
+  // as the sky turns.
   let STAR_VERT = (
     /* glsl */
     `
-attribute float aSize;
+attribute float aMag;
 attribute vec3 aColor;
+uniform float uPx;
 varying vec3 vColor;
-varying float vAlpha;
+varying float vPeak;
+varying float vSize;
+varying float vCore;
+varying float vGlow;
 void main() {
   vColor = aColor;
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  gl_Position = projectionMatrix * mv;
-  gl_PointSize = aSize;
-  vAlpha = aSize > 1.5 ? 1.0 : 0.35 + aSize * 0.4;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  float over = max(0.0, 2.0 - aMag);
+  vPeak = min(1.0, pow(10.0, -0.4 * (aMag - 2.0) / 2.2));
+  float w = max(2.0, 1.8 * uPx) * pow(10.0, 0.08 * over);
+  vCore = 2.7726 / (w * w);
+  vGlow = min(0.16, 0.06 * over);
+  vSize = 2.0 * (1.5 * w + 4.5 * uPx * over) + 1.0;
+  gl_PointSize = vSize;
 }
 `
   );
@@ -20,13 +35,71 @@ void main() {
     `
 precision highp float;
 varying vec3 vColor;
-varying float vAlpha;
+varying float vPeak;
+varying float vSize;
+varying float vCore;
+varying float vGlow;
 void main() {
-  vec2 p = gl_PointCoord * 2.0 - 1.0;
-  float d = dot(p, p);
-  if (d > 1.0) discard;
-  float core = smoothstep(1.0, 0.15, d);
-  gl_FragColor = vec4(vColor, core * vAlpha);
+  float r = length(gl_PointCoord - 0.5) * vSize;
+  float edge = max(0.0, 1.0 - 2.0 * r / vSize);
+  float core = vPeak * exp(-vCore * r * r);
+  float glow = vGlow * edge * edge * edge;
+  float a = core + glow * (1.0 - core);
+  if (a < 0.002) discard;
+  // A bright star's centre washes out toward white; its colour shows around it.
+  vec3 c = mix(vColor, vec3(1.0), 0.45 * core * core * min(1.0, vGlow * 10.0));
+  gl_FragColor = vec4(c, min(1.0, a));
+}
+`
+  );
+  // The Milky Way: NASA's Deep Star Maps 2020, the layer without the bright
+  // Hipparcos and Tycho stars, so none of the stars above is doubled.
+  // textures/sky/milkyway.jpg stores (linear light / 0.6) ^ (1 / 2.4). It is
+  // plate carree in ICRF: RA 0h in the middle, RA increasing to the left.
+  // Looked up by true direction per pixel, so the box it is drawn on does not
+  // show and the map is exact everywhere, poles included.
+  let MILKY_VERT = (
+    /* glsl */
+    `
+attribute vec3 aEqj;
+varying vec3 vEqj;
+void main() {
+  vEqj = aEqj;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  // Behind everything, whatever the near and far planes are.
+  gl_Position.z = gl_Position.w * 0.999999;
+}
+`
+  );
+  let MILKY_FRAG = (
+    /* glsl */
+    `
+precision highp float;
+uniform sampler2D uMap;
+uniform float uGain;
+varying vec3 vEqj;
+void main() {
+  vec3 d = normalize(vEqj);
+  float turn = atan(d.y, d.x) / 6.283185307;
+  vec2 uv = vec2(0.5 - turn, 0.5 + asin(clamp(d.z, -1.0, 1.0)) / 3.141592654);
+  // atan jumps at RA 12h: take the gradient from whichever branch is smooth.
+  float other = fract(turn);
+  vec2 g1 = vec2(dFdx(turn), dFdy(turn)), g2 = vec2(dFdx(other), dFdy(other));
+  vec2 gu = dot(g1, g1) < dot(g2, g2) ? g1 : g2;
+  vec3 t = textureGrad(uMap, uv, vec2(-gu.x, dFdx(uv.y)), vec2(-gu.y, dFdy(uv.y))).rgb;
+  const vec3 LUM = vec3(0.2126, 0.7152, 0.0722);
+  vec3 lin = pow(t, vec3(2.4)) * 0.6;
+  // Where the map is faint its single-pixel star grain is all that would show:
+  // there use the smoothed map; the band, clusters and galaxies stay sharp.
+  vec3 soft = pow(textureLod(uMap, uv, 2.5).rgb, vec3(2.4)) * 0.6;
+  lin = mix(soft, lin, smoothstep(0.02, 0.08, max(dot(soft, LUM), 0.6 * dot(lin, LUM))));
+  // Toe: the sky away from the band stays black, as the eye sees it.
+  float l = dot(lin, LUM);
+  lin *= l / (l + 0.03);
+  vec3 c = pow(lin * uGain, vec3(1.0 / 2.2));
+  // A grain finer than one grey level, so the faint gradients do not band.
+  float g = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
+  gl_FragColor = vec4(max(c + g / 255.0, vec3(0.0)), 1.0);
 }
 `
   );
@@ -404,10 +477,10 @@ void main() {
   // main terms). Shown larger than true (planets are points to the eye):
   // "deg" is the angular radius each is drawn at.
   let PLANET_LOOK = {
-    Mercury: { map: "textures/planet-mercury.jpg", deg: 0.11, ra: [281.0103, -0.0328], dec: [61.4155, -49e-4], w: [329.5988, 6.1385108] },
+    Mercury: { map: "textures/planet-mercury.jpg?v=138", deg: 0.11, ra: [281.0103, -0.0328], dec: [61.4155, -49e-4], w: [329.5988, 6.1385108] },
     Venus: { map: "textures/planet-venus.jpg", deg: 0.15, ra: [272.76, 0], dec: [67.16, 0], w: [160.2, -1.4813688] },
-    Mars: { map: "textures/planet-mars.jpg", deg: 0.13, ra: [317.269202, -0.10927547], dec: [54.432516, -0.05827105], w: [176.049863, 350.891982443297] },
-    Jupiter: { map: "textures/planet-jupiter.jpg", deg: 0.21, ra: [268.056595, -6499e-6], dec: [64.495303, 2413e-6], w: [284.95, 870.536] },
+    Mars: { map: "textures/planet-mars.jpg?v=138", deg: 0.13, ra: [317.269202, -0.10927547], dec: [54.432516, -0.05827105], w: [176.049863, 350.891982443297] },
+    Jupiter: { map: "textures/planet-jupiter.jpg?v=138", deg: 0.21, ra: [268.056595, -6499e-6], dec: [64.495303, 2413e-6], w: [284.95, 870.536] },
     Pluto: { map: null, deg: 0.03, ra: [132.993, 0], dec: [-6.163, 0], w: [302.695, 56.3625225] },
     Saturn: { map: "textures/planet-saturn.jpg", deg: 0.15, ra: [40.589, -0.036], dec: [83.537, -4e-3], w: [38.9, 810.7939024], ring: "textures/planet-saturn-ring.png" },
     // Not among the sky's planets (too faint to see): drawn only as globes.
@@ -521,26 +594,14 @@ void main() {
     g.setIndex(I);
     return g;
   };
+  // Star colour from its B-V index: about the black-body colour on a screen.
+  let BV_RGB = [[-0.4, 0.61, 0.70, 1], [0, 0.79, 0.85, 1], [0.3, 0.92, 0.94, 1], [0.5, 1, 0.97, 0.95], [0.65, 1, 0.95, 0.89], [1, 1, 0.85, 0.70], [1.5, 1, 0.75, 0.52], [2, 1, 0.62, 0.32]];
   let bvToRgb = function bvToRgb(bv) {
     const t = Math.max(-0.4, Math.min(2, Number.isFinite(bv) ? bv : 0.6));
-    let r = 1, g = 1, b = 1;
-    if (t < 0.2) {
-      const u = (t + 0.4) / 0.6;
-      r = 0.62 + 0.38 * u;
-      g = 0.72 + 0.28 * u;
-      b = 1;
-    } else if (t < 0.6) {
-      const u = (t - 0.2) / 0.4;
-      r = 1;
-      g = 1 - 0.08 * u;
-      b = 1 - 0.25 * u;
-    } else {
-      const u = Math.min(1, (t - 0.6) / 1.2);
-      r = 1;
-      g = 0.92 - 0.55 * u;
-      b = 0.75 - 0.75 * u;
-    }
-    return [r, g, b];
+    let i = 1;
+    while (i < BV_RGB.length - 1 && BV_RGB[i][0] < t) i++;
+    const A = BV_RGB[i - 1], B = BV_RGB[i], u = (t - A[0]) / (B[0] - A[0]);
+    return [1, 2, 3].map((k) => A[k] + (B[k] - A[k]) * u);
   };
   let eqj = function eqj(raDeg, decDeg) {
     const ra = raDeg * Math.PI / 180;
@@ -572,14 +633,16 @@ void main() {
     }
     _build(date, magLimit) {
       if (!this.catalog) return;
-      if (this.points) this.group.remove(this.points);
+      if (this.points) {
+        this.group.remove(this.points);
+        this.points.geometry.dispose();
+      }
       if (this.lines) this.group.remove(this.lines);
-      if (this.milk) this.group.remove(this.milk);
       const rot = Rotation_EQJ_EQD(date);
       const { ra, dec, mag, bv, hip } = this.catalog;
       const pos = [];
       const col = [];
-      const size = [];
+      const mags = [];
       this.indexByHip = /* @__PURE__ */ new Map();
       this.named = [];
       for (let i = 0; i < ra.length; i++) {
@@ -588,25 +651,28 @@ void main() {
         const p = toMesh(eqd);
         pos.push(p[0] * STAR_RADIUS_KM, p[1] * STAR_RADIUS_KM, p[2] * STAR_RADIUS_KM);
         const rgb = bvToRgb(bv[i]);
-        const flux = Math.pow(10, -0.4 * mag[i]);
-        const sz = Math.max(0.8, Math.min(6.4, 1.15 * Math.pow(flux, 0.32) * 5.2));
         col.push(rgb[0], rgb[1], rgb[2]);
-        size.push(sz);
+        mags.push(mag[i]);
         this.indexByHip.set(hip[i], pos.length / 3 - 1);
       }
       const geo = new BufferGeometry();
       geo.setAttribute("position", new Float32BufferAttribute(pos, 3));
       geo.setAttribute("aColor", new Float32BufferAttribute(col, 3));
-      geo.setAttribute("aSize", new Float32BufferAttribute(size, 1));
-      this.points = new Points(geo, new ShaderMaterial({
-        uniforms: {},
+      geo.setAttribute("aMag", new Float32BufferAttribute(mags, 1));
+      if (!this.starMat) this.starMat = new ShaderMaterial({
+        uniforms: { uPx: { value: 1 } },
         vertexShader: STAR_VERT,
         fragmentShader: STAR_FRAG,
         transparent: true,
         depthWrite: false,
         blending: AdditiveBlending
-      }));
+      });
+      const starMat = this.starMat;
+      this.points = new Points(geo, starMat);
       this.points.frustumCulled = false;
+      this.points.onBeforeRender = (renderer2) => {
+        starMat.uniforms.uPx.value = renderer2.getPixelRatio();
+      };
       this.group.add(this.points);
       // Constellation lines as screen-space quads with soft edges. One-pixel
       // GL lines shimmer in brightness as they move across pixels, worst on
@@ -677,33 +743,7 @@ void main() {
         lineMat.uniforms.uOpacity.value = 0.22 * LINES.con;
       };
       this.group.add(this.lines);
-      const mpos = [];
-      const mcol = [];
-      for (let i = 0; i < 2800; i++) {
-        const l = hash(i) * Math.PI * 2;
-        const b = (hash(i + 17) - 0.5) * 0.55;
-        const spread = Math.exp(-b * b * 18);
-        if (hash(i + 3) > spread) continue;
-        const cg = Math.cos(b);
-        const gx = cg * Math.cos(l);
-        const gy = cg * Math.sin(l);
-        const gz = Math.sin(b);
-        const x = -0.05487556 * gx - 0.87343709 * gy - 0.48383502 * gz;
-        const y = 0.49410943 * gx - 0.44482963 * gy + 0.74698224 * gz;
-        const z = -0.86766615 * gx - 0.19807637 * gy + 0.45598378 * gz;
-        const eqd = RotateVector(rot, { x, y, z });
-        const p = toMesh(eqd);
-        mpos.push(p[0] * STAR_RADIUS_KM, p[1] * STAR_RADIUS_KM, p[2] * STAR_RADIUS_KM);
-        const shade = 0.45 + 0.55 * spread;
-        mcol.push(0.55 * shade, 0.62 * shade, 0.85 * shade);
-      }
-      const mg = new BufferGeometry();
-      mg.setAttribute("position", new Float32BufferAttribute(mpos, 3));
-      mg.setAttribute("aColor", new Float32BufferAttribute(mcol, 3));
-      mg.setAttribute("aSize", new Float32BufferAttribute(mpos.map(() => 1.3), 1));
-      this.milk = new Points(mg, this.points.material);
-      this.milk.frustumCulled = false;
-      this.group.add(this.milk);
+      this._placeMilk(rot);
       this.named = [];
       for (const [name, id] of Object.entries(this.catalog.names)) {
         const idx = this.indexByHip.get(id);
@@ -732,6 +772,64 @@ void main() {
       this._pos = pos;
       this._builtFor = date.getTime();
     }
+    // The direction from the camera (world frame, now) of a J2000 place.
+    j2000Dir(ra, dec) {
+      if (!this._builtFor) return null;
+      const k = `${ra},${dec},${this._builtFor}`;
+      if (this._j2k !== k) {
+        this._j2k = k;
+        const p = toMesh(RotateVector(Rotation_EQJ_EQD(new Date(this._builtFor)), eqj(ra, dec)));
+        this._j2v = new Vector3(p[0], p[1], p[2]).multiplyScalar(STAR_RADIUS_KM);
+      }
+      return this._j2v.clone().applyAxisAngle(new Vector3(0, 1, 0), skyGast(this));
+    }
+    // The Milky Way's box, its corners turned from J2000 to the equator of
+    // date exactly as the stars are.
+    _placeMilk(rot) {
+      if (!this.milk) {
+        const g = new BufferGeometry();
+        const e = [];
+        for (let i = 0; i < 8; i++) e.push(i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1);
+        g.setAttribute("aEqj", new Float32BufferAttribute(e, 3));
+        g.setAttribute("position", new Float32BufferAttribute(new Float32Array(24), 3));
+        g.setIndex([0, 1, 3, 0, 3, 2, 4, 5, 7, 4, 7, 6, 0, 1, 5, 0, 5, 4, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 3, 7, 1, 7, 5]);
+        this.milk = new Mesh(g, new ShaderMaterial({
+          uniforms: { uMap: { value: null }, uGain: { value: 0.04 } },
+          vertexShader: MILKY_VERT,
+          fragmentShader: MILKY_FRAG,
+          side: DoubleSide,
+          // DoubleSide + transparent would otherwise draw it in two passes.
+          forceSinglePass: true,
+          transparent: true,
+          depthWrite: false,
+          blending: AdditiveBlending
+        }));
+        this.milk.name = "milky-way";
+        this.milk.frustumCulled = false;
+        // The first see-through layer, before the stars.
+        this.milk.renderOrder = -10;
+        this.milk.visible = false;
+        this.group.add(this.milk);
+      }
+      const E = this.milk.geometry.attributes.aEqj.array;
+      const P = this.milk.geometry.attributes.position;
+      for (let i = 0; i < 24; i += 3) {
+        const p = toMesh(RotateVector(rot, { x: E[i], y: E[i + 1], z: E[i + 2] }));
+        for (let k = 0; k < 3; k++) P.array[i + k] = p[k] * STAR_RADIUS_KM;
+      }
+      P.needsUpdate = true;
+    }
+    // Fetched the first time it is wanted. If that fails, nothing is drawn.
+    _milkWanted(want) {
+      const map = this.milk.material.uniforms.uMap;
+      if (want && !this._milkAsked) {
+        this._milkAsked = true;
+        loadTex("textures/sky/milkyway.jpg", true).then((tex) => {
+          if (tex) map.value = tex;
+        });
+      }
+      this.milk.visible = want && !!map.value;
+    }
     update(sky2, settings, camera2) {
       if (!this.ready) return;
       const age = Math.abs(sky2.date.getTime() - this._builtFor);
@@ -746,7 +844,7 @@ void main() {
       this.group.position.copy(camera2.position);
       this.group.updateMatrixWorld();
       this.lines.visible = settings.showConstellations || settings.learning && settings._learnStars;
-      this.milk.visible = settings.showMilkyWay && settings.quality > 0;
+      this._milkWanted(!!settings.showMilkyWay && settings.quality > 0);
       camera2.updateMatrixWorld();
       this._sun(sky2, settings, camera2);
       if (this.paths) this.paths.visible = settings.showOrbits !== false;
@@ -1122,6 +1220,13 @@ void main() {
         seen.add(c.key);
         let x = (ndc.x * 0.5 + 0.5) * w, y = (-ndc.y * 0.5 + 0.5) * h;
         let e = els.get(c.key);
+        // Beside its spot, joined to it by a thin line (.lead-l, .lead-r in the
+        // style sheet: 46 px across, 30 px down).
+        const spotX = x, spotY = y;
+        if (c.side) {
+          x += c.side * ((e && e.mw || 120) / 2 + 46);
+          y -= 30;
+        }
         // Boxes with HTML (the Sun's region and flare boxes): measured once
         // when their content changes, and gliding to their point with a
         // critically damped spring (~150 ms), snapped to whole pixels.
@@ -1150,9 +1255,9 @@ void main() {
         const bw = c.html ? e && e.mw || 120 : c.text.length * (small ? 6.2 : 6.8) + 6, bh = c.html ? e && e.mh || 36 : small ? 13 : 15;
         const box = c.center ? [x - bw / 2, y - bh / 2, x + bw / 2, y + bh / 2] : [x + 4, y - bh / 2, x + 10 + bw, y + bh / 2];
         // The point itself (a planet or moon dot) also keeps its spot clear.
-        const dot = [x - 4, y - 4, x + 4, y + 4];
+        const dot = c.side ? [spotX - 4, spotY - 4, spotX + 4, spotY + 4] : [x - 4, y - 4, x + 4, y + 4];
         const hit = (q) => boxes.some((r) => q[0] < r[2] && q[2] > r[0] && q[1] < r[3] && q[3] > r[1]);
-        const show = !hit(box);
+        const show = !hit(box) && !(typeof HudRects !== "undefined" && HudRects.hits(box, L));
         if (show) boxes.push(box, dot);
         if (!e) {
           const el = document.createElement("div");
@@ -1164,7 +1269,8 @@ void main() {
           // Start from transparent, so a new label fades in too.
           void el.offsetWidth;
         }
-        if (e.cls !== c.cls) e.el.className = e.cls = c.cls;
+        const cls = c.side ? c.cls + (c.side < 0 ? " lead-l" : " lead-r") : c.cls;
+        if (e.cls !== cls) e.el.className = e.cls = cls;
         if (c.html) {
           if (e.html !== c.html) {
             e.el.innerHTML = e.html = c.html;
@@ -1255,13 +1361,16 @@ void main() {
         const world2 = cam.clone().add(dir);
         const ndc = world2.project(camera2);
         if (ndc.z > 1 || Math.abs(ndc.x) > 0.98 || Math.abs(ndc.y) > 0.98) return false;
+        // Never under the clock, the event list or another panel.
+        const px = (ndc.x * 0.5 + 0.5) * w, py = (-ndc.y * 0.5 + 0.5) * h;
+        if (typeof HudRects !== "undefined" && HudRects.hits([px, py - 8, px + text.length * 7, py + 8], this.labelLayer)) return false;
         const el = document.createElement("div");
         el.className = cls;
         el.textContent = text;
         el.style.left = `${(ndc.x * 0.5 + 0.5) * w}px`;
         el.style.top = `${(-ndc.y * 0.5 + 0.5) * h}px`;
         this.labelLayer.appendChild(el);
-        return true;
+        return el;
       };
       // Sky positions are directions at "infinity"; the star group rides with
       // the camera, so an offset from the camera is all a label needs.
@@ -1272,6 +1381,13 @@ void main() {
           const dir = skyDir(c);
           if (!hidden(dir, 0.03)) put(dir, nameOf(c.name), "con-label");
         }
+      }
+      // At Webb: where the photo in its panel was taken.
+      const shot = LINES.hiKey === "webb" && typeof webbSkyMark === "function" ? webbSkyMark() : null;
+      if (shot) {
+        const dir = this.j2000Dir(shot.pos[0], shot.pos[1]);
+        const el = dir && !hidden(dir, 0) && put(dir, shot.title, "obj-label webb-spot");
+        if (el) el.setAttribute("data-noi18n", "");
       }
       if (settings.showSkyLabels !== false) {
         const col = skyLangCol(settings.constellationLang);

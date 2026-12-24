@@ -197,3 +197,269 @@ let getTourTarget = function getTourTarget(id) {
   return null;
 };
 
+// Is there anything real to see or read at a stop? One check for both tours
+// (the random Tour and GuidedTour), from what is true right now: the setting
+// that shows it is on, its position is known, its map has loaded, the side in
+// view is sunlit and was ever photographed, and its live data is fresh.
+//   TourCheck.body(key, settings, view, load), TourCheck.target(id, settings, load)
+//     -> { s: "ok" | "wait" | "no", real: true|false, why }
+// "wait": its map is still loading. real: false = no picture of it exists, but
+// its info panel has something to say. view: { lat, lon } to look from (else
+// the home view). load: start loading its map now (kept for two minutes).
+let TourCheck = {
+  LIT: 0.12, // least part of the disc in view that must be sunlit
+  BLANK: 0.35, // most of the sunlit part that may never have been photographed
+  FACTS: 40, // fewest letters of info that count as something to read
+  _grids: {},
+  no(why) {
+    return { s: "no", real: false, why };
+  },
+  // Which parts of a map are flat fill (never photographed): 32 x 16 cells,
+  // true = no detail at all. null while loading, false if the file is missing.
+  grid(url) {
+    if (url in this._grids) return this._grids[url];
+    this._grids[url] = null;
+    fetch(url).then((r) => {
+      if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+      return r.blob();
+    }).then((b) => createImageBitmap(b)).then((bmp) => {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 256;
+      const g = c.getContext("2d", { willReadFrequently: true });
+      g.drawImage(bmp, 0, 0, 512, 256);
+      if (bmp.close) bmp.close();
+      const d = g.getImageData(0, 0, 512, 256).data;
+      const out = [];
+      for (let k = 0; k < 512; k++) {
+        const x0 = (k % 32) * 16, y0 = (k >> 5) * 16;
+        let a = 0, b2 = 0;
+        for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+          const i = ((y0 + y) * 512 + x0 + x) * 4;
+          const l = (d[i] + d[i + 1] + d[i + 2]) / 3;
+          a += l;
+          b2 += l * l;
+        }
+        out.push(Math.sqrt(Math.max(0, b2 / 256 - (a / 256) ** 2)) < 1.2);
+      }
+      this._grids[url] = out;
+    }).catch((err) => {
+      // Tried again in a minute.
+      this._grids[url] = false;
+      setTimeout(() => delete this._grids[url], 6e4);
+      if (typeof note === "function") note(err);
+    });
+    return null;
+  },
+  // The body's map: "ready", "loading", "failed" or "unloaded".
+  map(pb, load) {
+    const T = pb._tourMap || (pb._tourMap = { t: 0 });
+    const now = performance.now();
+    if (load) pb._offSince = 0; // (out of view maps are freed two minutes after this)
+    if (pb.ready) {
+      T.t = 0;
+      return "ready";
+    }
+    if (pb._mapWanted) {
+      if (!load) return "unloaded";
+      T.t = now;
+      pb._loadMap();
+      return pb.ready ? "ready" : "loading";
+    }
+    if (!T.t) T.t = now;
+    if (pb._baseBusy || now - T.t < 2e4) return "loading";
+    // It did not load: once more after a minute.
+    if (now - T.t > 8e4) pb._mapWanted = true;
+    return "failed";
+  },
+  // Directions in the body's own frame: { sun, out (from its planet), r (km
+  // from its planet), earth }. Works too for the moons that are only placed
+  // when the camera is near their planet. null: no position.
+  geom(pb) {
+    const par = pb.parentBody;
+    if (pb.placed) {
+      const inv = pb.rot.clone().transpose();
+      const loc = (v) => v.applyMatrix3(inv).normalize();
+      const rel = par ? pb.pos.clone().sub(par.pos) : null;
+      return { sun: loc(pb.mat.uniforms.uSun.value.clone()), r: rel ? rel.length() : 0, out: rel ? loc(rel) : null, earth: loc(pb.pos.clone().negate()) };
+    }
+    if (!par || !par.placed || !pb.cfg.state || !_tourSky) return null;
+    const date = new Date(_tourSky.date.getTime() - (par.lightSec || 0) * 1e3);
+    const st = pb.cfg.state(date);
+    if (!st || !(st.r > 0)) return null;
+    const vec = (v) => new Vector3(v.x, v.y, v.z);
+    let sun = null;
+    const body = Body[par.cfg.name];
+    if (body) sun = vec(HelioVector(body, date)).negate();
+    else {
+      const c = Spacecraft.byKey(par.cfg.key);
+      if (c && c.helio) sun = new Vector3(-c.helio[0], -c.helio[1], -c.helio[2]);
+    }
+    if (!sun) return null;
+    const Y = vec(st.pole).normalize(), X = vec(st.prime);
+    X.addScaledVector(Y, -X.dot(Y)).normalize();
+    const Z = new Vector3().crossVectors(X, Y);
+    const loc = (v) => new Vector3(v.dot(X), v.dot(Y), v.dot(Z)).normalize();
+    return { sun: loc(sun), out: loc(vec(st.dir)), r: st.r, earth: null };
+  },
+  // What the side in view shows: "" when it is worth seeing, else why not.
+  side(pb, G, v, grid) {
+    // In its planet's shadow (an eclipse): black, whichever side.
+    const par = pb.parentBody;
+    if (par && G.out) {
+      const along = G.r * G.out.dot(G.sun);
+      if (along < 0 && Math.sqrt(Math.max(0, G.r * G.r - along * along)) < par.cfg.R + pb.cfg.R) return "in its planet's shadow";
+    }
+    let disc = 0, lit = 0, blank = 0;
+    const c = new Vector3();
+    for (let k = 0; k < 512; k++) {
+      const lat = (90 - ((k >> 5) + 0.5) * 11.25) * Math.PI / 180, lon = (-180 + (k % 32 + 0.5) * 11.25) * Math.PI / 180;
+      c.set(Math.cos(lat) * Math.cos(lon), Math.sin(lat), -Math.cos(lat) * Math.sin(lon));
+      const w = Math.max(0, v.dot(c)) * Math.cos(lat);
+      disc += w;
+      if (G.sun.dot(c) < 0.05) continue;
+      lit += w;
+      if (grid && grid[k]) blank += w;
+    }
+    if (lit < this.LIT * disc) return "only its night side in view";
+    if (blank > this.BLANK * lit) return "the sunlit side was never photographed";
+    return "";
+  },
+  // Something to read: the info panel's own text.
+  facts(key) {
+    const c = typeof Spacecraft !== "undefined" && Spacecraft.byKey && Spacecraft.byKey(key);
+    const pb = typeof planetBodies !== "undefined" && planetBodies[key];
+    return !!c && c.placed && String(c.cfg.info || pb && pb.cfg.info || "").length >= this.FACTS;
+  },
+  body(key, settings, view, load) {
+    const st = settings || state;
+    if (key === "earth") return { s: "ok", real: true, why: "" };
+    if (key === "sun") return st.showSun === false ? this.no("switched off") : { s: "ok", real: true, why: "" };
+    if (key === "moon") {
+      if (st.showMoon3d === false || typeof moonBody === "undefined") return this.no("switched off");
+      if (!moonBody.ready) return { s: "wait", real: true, why: "map loading" };
+      // Near new Moon the side facing the Earth is dark.
+      const sky2 = _tourSky;
+      if (!sky2 || !sky2.moonDir || !sky2.sunDir) return this.no("no position");
+      return (1 - sky2.moonDir.dot(sky2.sunDir)) / 2 < 0.04 ? this.no("only its night side in view") : { s: "ok", real: true, why: "" };
+    }
+    const pb = typeof planetBodies !== "undefined" && planetBodies[key];
+    if (!pb || st.showPlanets3d === false) return this.no(pb ? "switched off" : "not loaded");
+    // The driver's seat: the cockpit and the live trip figures.
+    if (key === "roadster") return pb.placed && pb.trip ? { s: "ok", real: true, why: "" } : this.no("no position");
+    // A spacecraft has no globe: its panel is what there is.
+    if (pb.cfg.craft || pb.craft) return this.facts(key) ? { s: "ok", real: false, why: "" } : this.no("no position or info");
+    const G = this.geom(pb);
+    if (!G) return this.no("no position");
+    const v0 = pb.cfg.views && pb.cfg.views[0] || {};
+    let why = pb.cfg.base && pb.cfg.base.plain ? "no map exists" : "";
+    if (!why) {
+      const m = this.map(pb, load);
+      if (m === "failed") return this.no("its map did not load");
+      // Solid worlds with a map file: which parts of it are only fill.
+      const grid = v0.mode === 0 && v0.map ? this.grid(v0.map) : void 0;
+      if (grid === false) return this.no("its map did not load");
+      view = view && view.lat !== void 0 ? view : pb.cfg.tourView;
+      let v;
+      if (view) v = CameraRig.dirOf(view.lat, view.lon);
+      else v = (G.out ? G.out.clone().multiplyScalar(1.2) : G.earth.clone()).add(G.sun); // (as PlanetBody.homeDir)
+      if (v.lengthSq() < 1e-6) v.copy(G.sun);
+      why = this.side(pb, G, v.normalize(), grid);
+      if (!why) return m === "ready" && grid !== null ? { s: "ok", real: true, why } : { s: "wait", real: true, why: "map loading" };
+      if (!/never/.test(why)) return this.no(why);
+    }
+    return this.facts(key) ? { s: "ok", real: false, why } : this.no(why);
+  },
+  // A getTourTarget id. (Ids of live things give null when nothing is current.)
+  target(id, settings, load) {
+    const st = settings || state;
+    const t = getTourTarget(id);
+    if (!t) return this.no("nothing current");
+    if (!t.pos || ![t.pos.x, t.pos.y, t.pos.z, t.viewDir.x, t.viewDir.y, t.viewDir.z, t.viewDistance].every(Number.isFinite)) return this.no("no position");
+    const now = Date.now(), ok = { s: "ok", real: true, why: "" };
+    if (/^dsn:/.test(id)) {
+      if (st.showDsn === false || state.showDsn === false) return this.no("switched off");
+      const D = SunX.dsn;
+      return D && !D.stale && now - D.fetched < 6e5 ? ok : this.no("no fresh data");
+    }
+    if (/^(sun|cme):/.test(id)) {
+      if (st.showSun === false) return this.no("switched off");
+      const D = SunX.donki;
+      return id !== "cme:current" || D && now - D.fetched < 864e5 ? ok : this.no("no fresh data");
+    }
+    if (id === "earth:lightning") {
+      const b = lightning.busiest;
+      return st.showLightning === false ? this.no("switched off") : b && now - b.at < 3e5 && !offsetActive() ? ok : this.no("no fresh data");
+    }
+    if (id === "earth:snow") return typeof sources !== "undefined" && sources.snow && sources.snow.time ? ok : this.no("no fresh data");
+    // (The belts' dots are drawn with the orbit lines.)
+    if (/^belt:/.test(id)) return st.showOrbits === false ? this.no("switched off") : ok;
+    const c = Spacecraft.byKey(t.key || id);
+    if (c && !c.placed) return this.no("no position");
+    if (/^(comet|flyby):/.test(id)) {
+      if (!c || c.stale) return this.no("no fresh data");
+      if (id === "comet:brightest" && !Number.isFinite(t.mag)) return this.no("no fresh data");
+      // A flyby's dot is only drawn near the Earth: is it, from this view?
+      const cam = t.pos.clone().addScaledVector(t.viewDir, t.viewDistance);
+      if (!Spacecraft._rule((c.cfg.show || {}).marker, cam)) return this.no("too far off to be drawn");
+      return this.facts(c.key) ? ok : this.no("no info");
+    }
+    // A world, or a place on one: seen from the target's own side.
+    const key = /^io:/.test(id) ? "io" : id;
+    const pb = typeof planetBodies !== "undefined" && planetBodies[key];
+    if (pb && !pb.cfg.craft && !pb.craft) {
+      const ll = pb.placed ? pb.latLonOfDir(t.viewDir) : void 0;
+      const r = this.body(key, st, ll, load);
+      if (r.s !== "no" && /^io:/.test(id) && t.viewDir.dot(pb.mat.uniforms.uSun.value) < 0.05) return this.no("the volcano is on the night side");
+      return r;
+    }
+    if (c) return st.showPlanets3d === false && c.cfg.focus > 0 ? this.no("switched off") : this.facts(c.key) ? { s: "ok", real: false, why: "" } : this.no("no info");
+    return ok;
+  },
+  // The info panel a target goes with (a comet's, a belt's, a volcano's).
+  openPanel(id, t) {
+    if (typeof Spacecraft === "undefined" || !t) return;
+    const c = Spacecraft.byKey(t.key || id);
+    this.closePanel();
+    if (typeof t.openPanel === "string") Spacecraft._clickedPanel = t.openPanel;
+    else if (c) Spacecraft._clicked = c.key;
+    else return;
+    Spacecraft._panelAt = 0;
+    this._opened = [Spacecraft._clicked, Spacecraft._clickedPanel];
+  },
+  // Closed again on leaving (unless something else was clicked since).
+  closePanel() {
+    const o = this._opened;
+    this._opened = null;
+    if (!o || Spacecraft._clicked !== o[0] || Spacecraft._clickedPanel !== o[1]) return;
+    Spacecraft._clicked = Spacecraft._clickedPanel = null;
+    Spacecraft._panelAt = 0;
+  },
+  // The body the picker is on at a target with no focus number of its own
+  // (else the last place's info panel would stay up): the Earth for flybys,
+  // the Sun for comets.
+  focusFor(t) {
+    return t.focus != null ? t.focus : t.kind === "neo" ? 0 : 2;
+  },
+  // The random tour's next stop, chosen while still at this one so its map is
+  // in before the camera leaves. Only places with real pictures.
+  plan(tour) {
+    const now = performance.now();
+    if (!tour.state.tour || now < (tour._planAt || 0)) return;
+    tour._planAt = now + 1e3;
+    for (let n = 0; n < 80; n++) {
+      if (tour._plan == null) {
+        tour._plan = tour._draw();
+        tour._planFrom = now;
+        if (tour._plan == null) return;
+      }
+      const r = this.focus(tour._plan, tour.state, true);
+      if (r.s === "ok" && r.real) return;
+      if (r.s === "wait" && now - tour._planFrom < 25e3) return;
+      tour._plan = null;
+    }
+  },
+  focus(f, settings, load) {
+    return this.body(f === 0 ? "earth" : f === 1 ? "moon" : f === 2 ? "sun" : FOCUS_PLANETS[f], settings, void 0, load);
+  }
+};

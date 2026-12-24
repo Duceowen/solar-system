@@ -57,6 +57,11 @@
     quality: 1,
     supersample: true,
     showTide: false,
+    showDsn: true,
+    showStorms: true,
+    showFlares: true,
+    // Jupiter's and Ganymede's magnetic fields (magnetic.js), off at first.
+    showFields: false,
     bulge: 0,
     learning: false,
     showLegend: false,

@@ -15,16 +15,7 @@ body.solar-on .clock { max-width: 336px; }
 .sub { margin-top: 2px; }
 .warn { letter-spacing: 0.02em; }
 :root { --edge-right: 100px; }
-.events {
-  position: absolute; top: 28px; right: var(--edge-right, 100px); text-align: right;
-  max-width: 440px; text-shadow: 0 1px 2px rgba(0,0,0,.75); font-size: 12px;
-}
-.events h2 {
-  margin: 0 0 6px; font-size: 10px; font-weight: 600; letter-spacing: 0.16em;
-  text-transform: uppercase; opacity: 0.75;
-}
-.events .row { margin: 2px 0; }
-.events .row span { opacity: 0.8; font-variant-numeric: tabular-nums; margin-right: 6px; }
+.events { position: absolute; top: 24px; right: var(--edge-right, 100px); }
 .legend, .tide {
   position: absolute; right: var(--edge-right, 100px); bottom: 28px; text-align: right;
   font-size: 11px; text-shadow: 0 1px 2px rgba(0,0,0,.75);
@@ -112,27 +103,52 @@ body.solar-on .clock { max-width: 336px; }
 }
 .zview:hover { background: rgba(70,45,15,.8); }
 .zview.off { display: none; }
+.zview.dim { color: rgba(220,225,235,.75); border-color: rgba(120,130,150,.35); }
 /* Live solar weather, top left, in the Sun view and on the tour: one box with
    the clock as its first line (padding-top is set to the clock's height in
    code), so it never sits on the planet and spacecraft panels at the bottom
    left. */
-#solar {
-  position: absolute; left: 24px; top: 16px; width: 360px; box-sizing: border-box;
-  max-height: calc(100% - 330px); overflow: hidden;
-  padding: 12px 14px; border-radius: 10px; background: rgba(8,10,16,.55);
-  border: 1px solid rgba(255,210,150,.18); font-size: 15px; line-height: 1.45;
-  color: rgb(232,228,220); text-shadow: 0 1px 2px rgba(0,0,0,.8); pointer-events: none;
-}
+#solar { position: absolute; left: 24px; top: 16px; max-height: calc(100% - 330px); }
 #solar.off { display: none; }
-#solar h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: rgb(255,214,150); }
 #solar .now { font-size: 27px; font-weight: 600; line-height: 1.1; }
 #solar .now small { font-size: 13px; font-weight: 400; opacity: .7; margin-left: 6px; }
-#solar .alert { margin: 6px 0; padding: 4px 8px; border-radius: 6px; background: rgba(200,60,30,.35); color: rgb(255,220,200); }
 #solar svg { display: block; margin: 6px 0 4px; }
 #solar ul { margin: 4px 0 0; padding: 0; list-style: none; }
 #solar li { display: flex; justify-content: space-between; }
 #solar .dim { opacity: .78; }
 #solar .row { display: flex; justify-content: space-between; }
+/* One look for every info panel: solar weather, the info panel (a craft, the
+   Earth, a belt...) and the coming events. Dragged by their headings
+   (js/ui/panels.js). */
+#solar, #craftinfo, .events {
+  width: 360px; box-sizing: border-box; padding: 12px 14px; overflow: hidden;
+  border-radius: 10px; background: rgba(8,11,18,.66); border: 1px solid rgba(190,205,230,.18);
+  font-size: 14px; line-height: 1.45; color: rgb(230,232,236); text-shadow: 0 1px 2px rgba(0,0,0,.8); pointer-events: none;
+}
+.events { width: 330px; }
+#craftinfo { position: absolute; left: 24px; bottom: 70px; max-height: 70vh; box-sizing: content-box; width: 330px; }
+#craftinfo[hidden], #craftinfo p[hidden], .events[hidden] { display: none; }
+#craftinfo p { margin: 0 0 6px; }
+#solar h3, #craftinfo > h3, .events h2 {
+  margin: 0 0 8px; font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+  color: rgb(255,214,150); pointer-events: auto; cursor: move; user-select: none; touch-action: none;
+}
+.events h2 i { float: right; font-style: normal; font-weight: 400; letter-spacing: 0; opacity: .7; }
+#craftinfo h4 { margin: 12px 0 4px; font-size: 13px; font-weight: 600; color: rgb(190,215,255); }
+#craftinfo h4:first-child { margin-top: 0; }
+.pn-row { display: flex; justify-content: space-between; gap: 12px; margin: 2px 0; font-variant-numeric: tabular-nums; }
+.pn-row b { font-weight: 600; }
+.pn-row > :last-child:not(:first-child) { text-align: right; opacity: .88; }
+.pn-row b:first-child { flex: none; max-width: 65%; }
+.pn-row b:only-child { max-width: none; }
+.pn-sub { margin: -2px 0 6px; font-size: 12.5px; opacity: .8; }
+.pn-alert, #solar .alert { margin: 0 0 8px; padding: 6px 10px; border-radius: 6px; background: rgba(190,75,25,.38); color: rgb(255,232,214); }
+.pn-credit, #craftinfo .sc-stale { margin: 6px 0 0; font-size: 11.5px; line-height: 1.35; opacity: .7; }
+.pn-credit + .pn-credit { margin-top: 2px; }
+#craftinfo .sc-status { color: rgb(255,225,180); }
+#craftinfo .sc-old { color: rgb(255,190,150); }
+.ev-page { min-height: 72px; animation: pnfade .7s; }
+@keyframes pnfade { from { opacity: 0; } }
 /* A wide invisible hit area around a thin visible rail. */
 .ztrack {
   position: relative; width: 38px; height: 240px; cursor: pointer;
@@ -190,6 +206,13 @@ body.solar-on .clock { max-width: 336px; }
 }
 .ar-label small { display: block; font-size: 12.5px; opacity: .9; }
 .ar-label { background: rgba(6,6,10,.55); padding: 2px 8px; border-radius: 6px; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+/* The line from a sunspot's label to the spot, and a ring round the spot. */
+.lead-l::after, .lead-r::after { content: ""; position: absolute; top: 50%; width: 47px; height: 1px; background: rgba(255,236,200,.75); box-shadow: 0 0 2px #000; }
+.lead-r::after { right: 100%; transform-origin: 100% 50%; transform: rotate(-33.1deg); }
+.lead-l::after { left: 100%; transform-origin: 0 50%; transform: rotate(33.1deg); }
+.lead-l::before, .lead-r::before { content: ""; position: absolute; top: calc(50% + 24px); width: 11px; height: 11px; border: 1px solid rgba(255,236,200,.85); border-radius: 50%; box-shadow: 0 0 2px #000; }
+.lead-r::before { left: -52px; }
+.lead-l::before { right: -52px; }
 .sun-info {
   position: absolute; transform: translate(-50%, 0);
   font-size: 12px; white-space: nowrap; text-align: center; line-height: 1.4;
@@ -240,11 +263,30 @@ body.solar-on .clock { max-width: 336px; }
 .webb-gallery .wg-date { display: block; opacity: 0.75; font-variant-numeric: tabular-nums; }
 .webb-gallery .wg-credit { display: block; opacity: 0.8; font-size: 10.5px; }
 .webb-gallery .wg-license { margin: 2px 0 0; font-size: 10.5px; opacity: 0.75; }
+/* Webb's: one photo at a time, and the large view over the main screen. */
+.webb-pics [hidden] { display: none; }
+.webb-pics figure { display: block; }
+.webb-pics .wg-open { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; pointer-events: auto; }
+.webb-pics img { display: block; width: 100%; height: 200px; }
+.webb-pics figcaption { margin-top: 5px; }
+.wg-nav { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.wg-nav .wg-lic { margin-left: auto; font-size: 10.5px; opacity: 0.75; }
+.wg-step { flex: none; width: 32px; height: 28px; padding: 0; border: 1px solid rgba(232,236,242,.35); border-radius: 8px; background: rgba(16,22,34,.8); color: rgb(232,236,242); font: 18px/24px "Segoe UI", system-ui, sans-serif; cursor: pointer; pointer-events: auto; }
+.wg-step:hover, .wg-step:focus-visible { background: rgba(60,80,120,.9); }
+.webb-view { position: absolute; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; box-sizing: border-box; background: rgba(2,4,8,.94); color: rgb(232,228,220); cursor: zoom-out; pointer-events: auto; }
+.webb-view img { flex: 0 1 auto; min-height: 0; max-width: 100%; object-fit: contain; border-radius: 4px; }
+.webb-view .wv-bar { flex: none; display: flex; align-items: center; gap: 10px; max-width: 900px; font-size: 13px; }
+.webb-view figcaption { margin-left: 8px; font-size: 12px; line-height: 1.4; }
+.webb-view figcaption b { display: block; font-size: 15px; font-weight: 600; }
+.webb-view figcaption span { display: block; opacity: .85; }
+.webb-view .wv-close { position: absolute; top: 20px; right: 24px; font-size: 14px; }
+.wg-sky { width: auto; padding: 0 10px; font-size: 12px; }
+.webb-spot { transform: translate(-50%, -13px); font-size: 12px; font-style: normal; opacity: 1; color: rgb(255, 214, 140); }
+.webb-spot::before { margin-bottom: 5px; width: 22px; height: 22px; border: 1.5px solid rgb(255, 214, 140); border-radius: 3px; }
 /* The Sun upgrade (saturn-src/80-sun.js): the note under the Sun's view button,
    flare boxes, and the Earth panel's solar storm / DSN sections. */
 #zoom .sunnote { font-size: 11px; line-height: 1.35; text-align: center; opacity: .8; margin: -2px 0 6px; max-width: 120px; text-shadow: 0 1px 2px rgba(0,0,0,.9); pointer-events: none; }
 .flare-box { border: 1px solid rgba(255,190,110,.45); }
-.sunx-earth h4 { margin: 8px 0 2px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: rgb(255,214,150); }
 .sunx-earth p { margin: 2px 0; }
 .sunx-earth ul { margin: 2px 0; padding-left: 16px; }
 .sunx-earth .dim, .sunx-craft .dim { opacity: .75; }

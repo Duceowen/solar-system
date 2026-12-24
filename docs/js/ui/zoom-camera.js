@@ -88,6 +88,14 @@
           if (this.onSunView) this.onSunView();
         });
       }
+      this.fieldBtn = this.el.querySelector(".zfield");
+      if (this.fieldBtn) {
+        this.fieldBtn.addEventListener("pointerdown", (ev) => ev.stopPropagation());
+        this.fieldBtn.addEventListener("click", (ev) => {
+          stop(ev);
+          if (this.onFields) this.onFields();
+        });
+      }
       this.northBtn = this.el.querySelector(".znorth");
       if (this.northBtn) {
         this.northBtn.addEventListener("pointerdown", (ev) => ev.stopPropagation());
@@ -182,6 +190,12 @@
         if (onSun && this.viewBtn.textContent !== label) this.viewBtn.textContent = label;
         // "As seen from Earth (SDO)" and the time-lapse under it.
         if (typeof SunX !== "undefined") SunX.note(this.el);
+      }
+      // Jupiter's and its big moons' magnetic field switch.
+      if (this.fieldBtn) {
+        const c = this.fieldBtn.classList;
+        c.toggle("off", !MAG_BODIES.includes(r.body));
+        c.toggle("dim", !settings.showFields);
       }
       // The reset button's arrow points to north on screen.
       if (this.northBtn) {
@@ -815,3 +829,44 @@
     return wrap180(sunrise ? sub.lon - H : sub.lon + H);
   };
 
+  // The random tour (Tour, js/bodies/planets.js) picks its stops here: only
+  // places with real pictures to show right now (TourCheck, tour-targets.js),
+  // the next one chosen and its map loaded while still at this one.
+  Tour.prototype._draw = function() {
+    const choices = focusChoices(this.state).filter((f) => f !== this.state.focus);
+    this.bag = this.bag.filter((f) => choices.includes(f));
+    if (!this.bag.length) {
+      this.bag = choices;
+      for (let i = this.bag.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]];
+      }
+    }
+    return this.bag.length ? this.bag.pop() : null;
+  };
+  Tour.prototype._next = function() {
+    // Checked again just before leaving; if its picture has gone since, the
+    // first place left in the bag that is ready (null: stay here a while more).
+    const good = (f) => {
+      if (f == null || f === this.state.focus) return false;
+      const r = TourCheck.focus(f, this.state, true);
+      return r.s === "ok" && r.real;
+    };
+    let f = this._plan;
+    this._plan = null;
+    this._planAt = 0;
+    if (good(f)) return f;
+    for (f of focusChoices(this.state).filter((x) => this.bag.includes(x) || x === 0 || x === 2)) {
+      if (!good(f)) continue;
+      this.bag = this.bag.filter((x) => x !== f);
+      return f;
+    }
+    return null;
+  };
+  {
+    const update = Tour.prototype.update;
+    Tour.prototype.update = function(dt) {
+      TourCheck.plan(this);
+      update.call(this, dt);
+    };
+  }

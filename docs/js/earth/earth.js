@@ -42,6 +42,47 @@
     { seg: [192, 96], bump: 1, spec: 1 },
     { seg: [256, 128], bump: 1, spec: 1 }
   ];
+  // Shared by the ground, clouds and air. Light is worked out so that a white
+  // surface under the overhead Sun is 1. Everything up to 0.6 is shown as it
+  // is; brighter light is rolled off softly, so snow, cloud and glint keep
+  // their detail instead of clipping to flat white.
+  let EARTH_TONE = (
+    /* glsl */
+    `
+vec3 earthTone(vec3 c) {
+  vec3 x = max(c - 0.6, vec3(0.0));
+  return pow(max(min(c, vec3(0.6)) + 0.4 * (1.0 - exp(-x / 0.4)), vec3(0.0)), vec3(1.0 / 2.2));
+}
+`
+  );
+  // How far the cloud image has drifted since it was taken. The clouds and
+  // their shadows on the ground both use it, so they stay together.
+  let CLOUD_DRIFT = (
+    /* glsl */
+    `
+uniform sampler2D uFlow;
+uniform sampler2D uWind;
+uniform sampler2D uModel;
+uniform float uAge;
+uniform float uAdvect;
+// The weather-model grid: 15 degree cells, rows from 75 S to 75 N, columns
+// from 180 W, one texel per sample point.
+vec2 gridUv() {
+  float lo = degrees(vLon);
+  float la = degrees(vLat);
+  return vec2((lo + 180.0) / 360.0 + 0.5 / 24.0, ((la + 75.0) / 15.0 + 0.5) / 11.0);
+}
+vec2 cloudDrift(float mask) {
+  vec2 wind = (texture2D(uWind, gridUv()).rg - 0.5) * 0.04;
+  vec2 matched = (texture2D(uFlow, vUv).rg - 0.5) * 0.04;
+  return mix(wind, matched, mask) * min(uAge, 2.0) * uAdvect;
+}
+// Kilometres east and north, as a step on an equirectangular map.
+vec2 kmToUv(vec2 km) {
+  return km / vec2(40030.0 * max(0.08, cos(vLat)), 20015.0);
+}
+`
+  );
   let SURF = (
     /* glsl */
     `
@@ -75,8 +116,9 @@ varying float vLat;
 varying float vLon;
 ${LOG_FRAG}
 ${MOON_ECLIPSE}
+${EARTH_TONE}
+${CLOUD_DRIFT}
 vec3 toLinear(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
-vec3 toSrgb(vec3 c) { return pow(max(c, vec3(0.0)), vec3(1.0 / 2.2)); }
 vec3 sharpened(sampler2D tex, vec2 uv, vec3 center) {
   vec2 t = vec2(dFdx(uv.x), dFdy(uv.y));
   vec3 blur = (
@@ -92,17 +134,21 @@ void main() {
   vec3 L = normalize(uSunDir);
   float muGeo = dot(Ng, L);
   vec3 N = Ng;
+  // East and north on the ground, worked out rather than from screen-space
+  // derivatives: those change per 2x2 pixel block and per triangle, which
+  // showed as faceted stitching.
+  vec3 Tr = cross(vec3(0.0, 1.0, 0.0), Ng);
+  float tl = length(Tr);
+  vec3 T = tl > 1e-4 ? Tr / tl : vec3(0.0, 0.0, -1.0);
+  vec3 B = cross(Ng, T);
+  float water = texture2D(uSpec, vUv).r;
   if (uBump > 0.5) {
     vec2 nXY = texture2D(uNormal, vUv).xy * 2.0 - 1.0;
     vec3 mapN = vec3(nXY, sqrt(max(0.0, 1.0 - dot(nXY, nXY))));
     // Grazing sun picks up the ridges; overhead sun stays gentle.
     mapN.xy *= mix(0.9, 0.42, smoothstep(0.02, 0.5, max(muGeo, 0.0)));
-    // Analytic east/north frame. Screen-space derivatives change per 2x2
-    // pixel block and per triangle, which showed as faceted stitching.
-    vec3 Tr = cross(vec3(0.0, 1.0, 0.0), Ng);
-    float tl = length(Tr);
-    vec3 T = tl > 1e-4 ? Tr / tl : vec3(0.0, 0.0, -1.0);
-    vec3 B = cross(Ng, T);
+    // The map's relief carries on over the sea floor; the sea itself is flat.
+    mapN.xy *= 1.0 - water;
     N = normalize(mat3(T, B, Ng) * normalize(mapN));
   }
   float mu = dot(N, L);
@@ -120,6 +166,18 @@ void main() {
   // warm at first and fading to blue-grey by about 6 degrees below.
   float twil = smoothstep(-0.105, 0.0, muGeo) * (1.0 - smoothstep(0.0, 0.08, muGeo));
   vec3 twCol = mix(vec3(0.020, 0.024, 0.045), vec3(0.085, 0.048, 0.026), smoothstep(-0.05, 0.0, muGeo));
+  // Clouds' shadows: look from the ground toward the Sun, at the height of
+  // low cloud and (thick, cold tops only) of high cloud.
+  float shadow = 0.0;
+  if (uCloudShadow > 0.5 && muGeo > 0.0) {
+    vec2 cuv = vUv - cloudDrift(texture2D(uCloud, vUv).g);
+    vec2 slant = vec2(dot(L, T), dot(L, B)) / max(muGeo, 0.09);
+    float lowC = texture2D(uCloud, cuv + kmToUv(slant * 3.0)).r;
+    float highC = texture2D(uCloud, cuv + kmToUv(slant * 11.0)).r;
+    shadow = max(1.0 - exp(-lowC * 1.8), smoothstep(0.35, 0.9, highC));
+    shadow *= smoothstep(0.0, 0.10, muGeo);
+  }
+  diffuse *= 1.0 - 0.62 * shadow;
   vec3 lightCol = trans * diffuse + vec3(0.86, 0.93, 1.05) * skyAmb + twCol * twil * 1.5;
   // A solar eclipse: the Moon's shadow dims the sunlight and the sky with it.
   float ecl = moonEclipse(vWorld, L);
@@ -155,23 +213,32 @@ void main() {
     iceA = smoothstep(0.15, 0.80, si.g);
     dayC = mix(dayC, vec3(0.56, 0.64, 0.75), iceA * 0.92);
   }
-  // u increases to the east. East is -Z, so the sun's eastward part is -L.z
-  // and the shadow on the ground sits on the other side of that.
-  float cop = texture2D(uCloud, vUv + vec2(L.z, 0.0) * 0.003).r;
-  dayC *= 1.0 - uCloudShadow * cop * smoothstep(0.05, 0.45, muGeo) * 0.55;
   vec3 lit = dayC * lightCol;
   vec3 nightC = toLinear(nightRaw);
   nightC *= 0.55 + nightC * 3.2;
   // City lights come on through dusk instead of switching at a hard line.
   float night = (1.0 - smoothstep(-0.07, 0.05, muGeo)) * uLights;
   float moon = uMoonBright * max(dot(N, normalize(uMoonDir)), 0.0) * (1.0 - day);
-  vec3 color = lit + nightC * night + dayC * moon * 0.28;
+  vec3 color = lit + nightC * night + dayC * moon * 0.13;
   if (uSpecOn > 0.5) {
-    float ocean = texture2D(uSpec, vUv).r * (1.0 - iceA);
+    float ocean = water * (1.0 - iceA);
     vec3 V = normalize(cameraPosition - vWorld);
     vec3 H = normalize(V + L);
-    float spec = pow(max(dot(N, H), 0.0), 64.0) * ocean * smoothstep(0.0, 0.3, muGeo);
-    color += vec3(1.0, 0.97, 0.92) * trans * spec * 0.9 * ecl;
+    // Sun glint (Cox and Munk 1954): each patch of sea is countless small
+    // facets, tilted more the harder the wind blows. The wind is the model's
+    // real 10 m wind; until it has loaded, the world's average, 7 m/s.
+    float w10 = texture2D(uModel, gridUv()).g * 25.0;
+    if (w10 < 0.05) w10 = 7.0;
+    float s2 = 0.003 + 0.00512 * w10;
+    float cb = max(dot(Ng, H), 0.05);
+    float cb2 = cb * cb;
+    float muV = max(dot(Ng, V), 0.0);
+    float fres = 0.02 + 0.98 * pow(1.0 - max(dot(V, H), 0.0), 5.0);
+    float glint = fres * exp(-(1.0 - cb2) / cb2 / (s2 * 0.36)) / (4.0 * s2 * cb2 * cb2 * max(muV, 0.12));
+    color += vec3(1.0, 0.90, 0.72) * trans * min(glint * 3.4, 1.8) * horizon * (1.0 - 0.85 * shadow) * ocean * ecl;
+    // The sky mirrored in the sea, stronger at a glancing angle.
+    float skyF = 0.02 + 0.98 * pow(1.0 - muV, 5.0);
+    color += vec3(0.16, 0.27, 0.46) * min(skyF, 0.35) * smoothstep(-0.05, 0.35, muGeo) * ocean * ecl;
     if (uTideVis > 0.5) {
       float pm = dot(normalize(vNormal), normalize(uMoonDir));
       float ps = dot(normalize(vNormal), normalize(uSunDir));
@@ -182,8 +249,29 @@ void main() {
       color = mix(color, tideCol, ocean * 0.32);
     }
   }
-  gl_FragColor = vec4(toSrgb(color), 1.0);
+  gl_FragColor = vec4(earthTone(color), 1.0);
   logFrag();
+}
+`
+  );
+  // The air, as single scattering worked out along each line of sight
+  // (Rayleigh, haze and ozone, at their real densities and heights): the blue
+  // veil over the ground, the thin bright limb fading into space, and the
+  // orange-to-blue band at the terminator all come from the same sum.
+  let ATMO_VERT = (
+    /* glsl */
+    `
+attribute vec2 latlon;
+varying vec3 vP;
+varying vec3 vCam;
+${DEFORM}
+${LOG_VERT}
+void main() {
+  vec3 p = earthSurface(latlon.x, latlon.y);
+  vP = p;
+  vCam = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+  logVert();
 }
 `
   );
@@ -192,21 +280,96 @@ void main() {
     `
 precision highp float;
 uniform vec3 uSunDir;
-varying vec3 vNormal;
-varying vec3 vWorld;
+uniform vec3 uMoonDir;
+uniform float uExag;
+uniform float uMoonAmp;
+uniform float uSunAmp;
+uniform float uGain;
+varying vec3 vP;
+varying vec3 vCam;
 ${LOG_FRAG}
+${MOON_ECLIPSE}
+${EARTH_TONE}
+const float RG = 6378.137;
+const float RT = 6478.137;
+const vec3 BR = vec3(5.8e-3, 13.5e-3, 33.1e-3); // Rayleigh, per km at sea level
+const vec3 BO = vec3(0.65e-3, 1.88e-3, 0.085e-3); // ozone, at its peak
+const float BM = 3.0e-3; // haze
+// Air between a point and space along a slanted line, in scale heights
+// (Schueler's fit to the Chapman function); x is the radius in scale heights.
+float airMass(float x, float mu) {
+  float c = sqrt(1.5708 * x);
+  float a = c / ((c - 1.0) * abs(mu) + 1.0);
+  if (mu >= 0.0) return a;
+  float x0 = x * sqrt(max(0.0, 1.0 - mu * mu));
+  return 2.0 * sqrt(1.5708 * x0) * exp(min(x - x0, 60.0)) - a;
+}
+vec3 sunAt(float r, float mu, float dR, float dM) {
+  float s = r * sqrt(max(0.0, 1.0 - mu * mu)) / (RG + 25.0);
+  vec3 tau = BR * 8.0 * dR * airMass(r / 8.0, mu)
+           + BM * 1.1 * 1.2 * dM * airMass(r / 1.2, mu)
+           + BO * 15.0 / sqrt(max(0.004, 1.0 - s * s));
+  return exp(-min(tau, vec3(80.0)));
+}
 void main() {
-  vec3 N = normalize(vNormal);
-  vec3 V = normalize(cameraPosition - vWorld);
-  float fres = pow(1.0 - max(dot(N, V), 0.0), 2.6);
-  float mu = dot(N, normalize(uSunDir));
-  float day = smoothstep(-0.02, 0.35, mu);
-  float tw = smoothstep(-0.06, -0.01, mu) * (1.0 - smoothstep(0.0, 0.05, mu));
-  vec3 col = vec3(0.28, 0.48, 0.92) * day;
-  col = mix(col, vec3(0.55, 0.25, 0.12), tw * 0.35);
-  float alpha = fres * (0.05 + 0.55 * day + 0.18 * tw);
-  if (alpha < 0.01) discard;
-  gl_FragColor = vec4(col, alpha);
+  // The ellipsoid (and any exaggerated tide) scaled to a sphere: its 21 km of
+  // flattening is more than the air is deep.
+  vec3 k = vec3(1.0, 1.00336409, 1.0);
+  if (uExag > 1.5) {
+    vec3 n = normalize(vP);
+    float pm = dot(n, normalize(uMoonDir)), ps = dot(n, normalize(uSunDir));
+    k /= 1.0 + uExag * (uMoonAmp * (1.5 * pm * pm - 0.5) + uSunAmp * (1.5 * ps * ps - 0.5));
+  }
+  vec3 q = vP * k;
+  vec3 d = normalize(q - vCam * k);
+  vec3 S = normalize(uSunDir * k);
+  // m: where the line of sight passes closest to the centre.
+  vec3 m = q - d * dot(q, d);
+  float rm = length(m);
+  float px = max(fwidth(rm), 0.01);
+  if (rm >= RT) discard;
+  float hx = sqrt((RT - rm) * (RT + rm));
+  float hg = rm < RG ? sqrt((RG - rm) * (RG + rm)) : 0.0;
+  float cs = dot(d, S);
+  float phR = 0.0596831 * (1.0 + cs * cs);
+  float phM = 0.0795775 * 0.4224 / pow(1.5776 - 1.52 * cs, 1.5);
+  vec3 sum = vec3(0.0);
+  float odR = 0.0, odM = 0.0;
+  float far = smoothstep(-px, px, rm - RG);
+  // Down to the ground (or the closest point), then out the other side where
+  // the ground is not in the way. Steps bunch up where the air is thick.
+  for (int j = 0; j < 2; j++) {
+    if (j == 1 && far <= 0.0) break;
+    float w = j == 0 ? 1.0 : far;
+    float h0 = j == 0 ? hg : 0.0;
+    for (int i = 0; i < STEPS; i++) {
+      float u = (float(i) + 0.5) / float(STEPS);
+      if (j == 0) u = 1.0 - u;
+      float t = h0 + (hx - h0) * u * u;
+      float dt = 2.0 * u * (hx - h0) / float(STEPS);
+      float r = sqrt(rm * rm + t * t);
+      float h = max(0.0, r - RG);
+      float dR = exp(-h / 8.0), dM = exp(-h / 1.2);
+      vec3 p = m + d * (j == 0 ? -t : t);
+      odR += dR * dt * 0.5;
+      odM += dM * dt * 0.5;
+      vec3 view = exp(-(BR * odR + BM * 1.1 * odM));
+      odR += dR * dt * 0.5;
+      odM += dM * dt * 0.5;
+      sum += w * dt * view * sunAt(r, dot(p, S) / r, dR, dM) * (BR * dR * phR + BM * dM * phM);
+    }
+  }
+  // Looking straight down the ground map already holds some of the sea's and
+  // air's blue, and layers are mixed after gamma, which overstates a thin
+  // veil: less of it there, all of it toward the edge of the disc.
+  float down = hg / RG;
+  vec3 col = sum * 3.14159265 * uGain * mix(1.35, 0.26, smoothstep(0.0, 0.75, down));
+  col *= moonEclipse(vP, normalize(uSunDir));
+  if (max(col.r, max(col.g, col.b)) < 2e-5) discard;
+  col = earthTone(col);
+  // A grain finer than one grey level, so the long fade does not band.
+  float g = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
+  gl_FragColor = vec4(max(col + g / 255.0, vec3(0.0)), 1.0);
   logFrag();
 }
 `
@@ -228,7 +391,8 @@ void main() {
     const hd = await hdMap();
     const names = [];
     if ((quality | 0) >= 3 && hd[`${stem}-16k`]) names.push(`textures/${hd[`${stem}-16k`]}`);
-    if ((quality | 0) >= 2 && hd[`${stem}-8k`]) names.push(`textures/${hd[`${stem}-8k`]}`);
+    // (An 8K map takes about 170 MB of graphics memory: Ultra only.)
+    if ((quality | 0) >= 3 && !state.performanceMode && hd[`${stem}-8k`]) names.push(`textures/${hd[`${stem}-8k`]}`);
     names.push(`textures/${stem}.jpg`);
     for (const url of names) {
       const tex = await loadTex(url, color);
@@ -330,6 +494,12 @@ void main() {
           uMoonBright: { value: 0 },
           uTideVis: { value: 0 },
           uCloudShadow: { value: 1 },
+          // (Filled in by Clouds.update, js/earth/clouds-aurora-lightning.js.)
+          uFlow: { value: placeholder(128, 128, 0, 255) },
+          uWind: { value: placeholder(128, 128, 0, 255) },
+          uModel: { value: placeholder(0, 0, 0, 255) },
+          uAge: { value: 0 },
+          uAdvect: { value: 0 },
           uDetail: { value: placeholder(0, 0, 0, 0) },
           uDetailBox: { value: new Vector4() },
           uDetailOn: { value: 0 },
@@ -358,7 +528,9 @@ void main() {
       this.group.add(this.surface);
       this.currentGeo = geo;
       this.atmo = new ShaderMaterial({
+        defines: { STEPS: [6, 7, 10, 14][Math.max(0, Math.min(3, level | 0))] },
         uniforms: {
+          uGain: { value: 1 },
           uSunDir: deform.uSunDir,
           uShell: { value: 0 },
           logDepthBufFC: { value: 1 },
@@ -368,14 +540,17 @@ void main() {
           uMoonDir: deform.uMoonDir,
           uRadiusKm: deform.uRadiusKm
         },
-        vertexShader: VERT,
+        vertexShader: ATMO_VERT,
         fragmentShader: ATMO,
         transparent: true,
         depthWrite: false,
-        blending: AdditiveBlending,
+        // Screen: the air's light is added, but never past white.
+        blending: CustomBlending,
+        blendSrc: OneFactor,
+        blendDst: OneMinusSrcColorFactor,
         side: FrontSide
       });
-      bindDeform(this.atmo, 140);
+      bindDeform(this.atmo, 101);
       this.atmo.uniforms.uSunDir = deform.uSunDir;
       this.atmoMesh = new Mesh(geo, this.atmo);
       this.atmoMesh.frustumCulled = false;
@@ -412,7 +587,7 @@ void main() {
       this.surf.uniforms.uLights.value = settings.showLights ? 1 : 0;
       this.surf.uniforms.uMoonBright.value = sky2.moonBright;
       this.surf.uniforms.uTideVis.value = settings.showTide ? 1 : 0;
-      this.surf.uniforms.uCloudShadow.value = settings.showClouds ? 1 : 0;
+      this.surf.uniforms.uCloudShadow.value = settings.showClouds && settings.cloudSource !== 2 ? 1 : 0;
       this.atmoMesh.visible = settings.quality > 0;
       const ex = bulgeExaggeration();
       if (!this.moonLine) {

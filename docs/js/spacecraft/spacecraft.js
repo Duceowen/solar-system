@@ -584,6 +584,8 @@ let Spacecraft = {
     const nowMs = performance.now();
     if (key === this._shownKey && nowMs - (this._panelAt || 0) < 1e3) return;
     this._panelAt = nowMs;
+    // Webb's large photo closes with its panel.
+    if (key !== this._shownKey && typeof webbViewClose === "function") webbViewClose();
     if (!key) {
       if (this._shownKey) {
         el.hidden = true;
@@ -607,6 +609,7 @@ let Spacecraft = {
         this._shownKey = key;
         el.replaceChildren();
         el._h = el.appendChild(document.createElement("h3"));
+        el._h.title = "Drag to move, double-click to put back";
         el._ex = el.appendChild(document.createElement("div"));
       }
       el.hidden = false;
@@ -620,12 +623,13 @@ let Spacecraft = {
       el.hidden = false;
       el.replaceChildren();
       el._h = el.appendChild(document.createElement("h3"));
+      el._h.title = "Drag to move, double-click to put back";
       el._info = el.appendChild(document.createElement("p"));
       el._st = el.appendChild(document.createElement("p"));
       el._st.className = "sc-status";
       el._dist = el.appendChild(document.createElement("p"));
       el._stale = el.appendChild(document.createElement("p"));
-      el._stale.className = "sc-stale";
+      el._stale.className = "sc-old";
       el._ex = el.appendChild(document.createElement("div"));
       el._h.textContent = c.cfg.name;
       el._info.textContent = c.cfg.info || "";
@@ -878,14 +882,7 @@ let spacecraftInit = function spacecraftInit(world2, planetBodies2, sky2, mainPa
   if (!document.getElementById("sc-style")) {
     const st = document.createElement("style");
     st.id = "sc-style";
-    st.textContent = `#craftinfo{position:absolute;left:var(--edge-left,40px);bottom:70px;width:380px;max-height:70vh;overflow:hidden;padding:12px 14px;border-radius:10px;background:rgba(8,10,16,.6);border:1px solid rgba(170,200,255,.2);font-size:13.5px;line-height:1.45;color:rgb(232,228,220);text-shadow:0 1px 2px rgba(0,0,0,.8);pointer-events:none}
-#craftinfo[hidden]{display:none}
-#craftinfo h3{margin:0 0 6px;font-size:13px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:rgb(190,215,255)}
-#craftinfo p{margin:0 0 6px}
-#craftinfo p[hidden]{display:none}
-#craftinfo .sc-status{color:rgb(255,225,180)}
-#craftinfo .sc-stale{color:rgb(255,190,150)}
-.zmenu .sc-menu-head{padding:8px 12px 2px;font:600 10px/14px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:rgba(190,215,255,.75)}`;
+    st.textContent = `.zmenu .sc-menu-head{padding:8px 12px 2px;font:600 10px/14px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:rgba(190,215,255,.75)}`;
     document.head.appendChild(st);
   }
   const host = document.getElementById("mainui") || document.body;
@@ -913,6 +910,7 @@ let spacecraftInit = function spacecraftInit(world2, planetBodies2, sky2, mainPa
     if (SC_PATHS.wanted) scPathsLoad();
   }, 36e5);
   if (new URLSearchParams(location.search).has("dbg")) window.Spacecraft = S;
+  if (typeof craftLookRegister === "function") craftLookRegister();
   return S;
 };
 

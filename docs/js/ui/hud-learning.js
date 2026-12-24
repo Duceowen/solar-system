@@ -50,11 +50,22 @@
     }
     renderEvents() {
       if (!state.showEvents) {
-        this.events.innerHTML = "";
+        if (this._evHtml !== "") this.events.innerHTML = this._evHtml = "";
+        this.events.hidden = true;
         return;
       }
-      const rows = this.list.map((ev) => `<div class="row"><span>${formatWhen(ev.t)}</span> ${ev.title}</div>`).join("");
-      this.events.innerHTML = `<h2>Upcoming \xB7 UTC</h2>${rows || "<div class='sub'>Computing events\u2026</div>"}`;
+      // The clock's own time zone; three at a time, the next three every 9 s.
+      const local = state.clockMode !== 0;
+      const when = (t) => local ? t.toLocaleString(I18N.dateLocale("en-US"), { month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: !!state.hour12 }) : formatWhen(t).replace(" UTC", "");
+      const pages = Math.max(1, Math.ceil(this.list.length / 3)), pg = Math.floor(performance.now() / 9e3) % pages;
+      const rows = this.list.slice(pg * 3, pg * 3 + 3).map((ev) => `<div class="pn-row"><b>${ev.title}</b><span>${when(ev.t)}</span></div>`).join("");
+      // A solar storm predicted to reach the Earth (NASA DONKI): always on top.
+      const st = typeof SunX !== "undefined" ? SunX.earthStorms().filter((s) => !s.here) : [];
+      const warn = st.length ? `<div class="pn-alert"><b>${st.length > 1 ? `${st.length} solar storms may reach Earth` : "Solar storm may reach Earth"}</b>${st.slice(0, 3).map((s) => `<div class="pn-row"><span>${when(new Date(s.t))}${local ? "" : " UTC"}</span><span>${[s.impact, s.kp].filter(Boolean).map((x) => `<span>${x}</span>`).join(" · ")}</span></div>`).join("")}</div>` : "";
+      const html = `<h2 title="Drag to move, double-click to put back">${local ? "Upcoming \xB7 your time" : "Upcoming \xB7 UTC"}${pages > 1 ? `<i>${pg + 1}/${pages}</i>` : ""}</h2>${warn}<div class="ev-page">${rows || "<div class='sub'>Computing events\u2026</div>"}</div>`;
+      this.events.hidden = false;
+      // Written only when it changes.
+      if (html !== this._evHtml) this.events.innerHTML = this._evHtml = html;
     }
     renderFlag() {
       const bits = [];
@@ -71,6 +82,8 @@
         }
         bits.push(t);
       }
+      const mf = typeof MagField !== "undefined" && fb ? MagField.note(fb) : null;
+      if (mf) bits.push(mf);
       // The heliosphere bubble, while it is in view (far out past Neptune).
       const hs = typeof sky !== "undefined" && sky && sky.heliosphere;
       if (hs && hs.mesh && hs.mesh.visible && hs.info && hs.info.debate) bits.push(`Heliosphere \xB7 ${hs.info.debate}`);

@@ -57,7 +57,7 @@
   let SATURN_TABLE = loadSaturnMoonTable();
   if (SATURN_TABLE) Object.assign(PLANET_BODIES, saturnMoonBodies(SATURN_TABLE));
   // Uranus's and Neptune's moons, through the same code as Saturn's.
-  let ICE_MAPS = loadJsonSync("data/ice_giant_maps.json") || {};
+  let ICE_MAPS = loadJsonSync("data/ice_giant_maps.json?v=140") || {};
   let WEBB_MAPS = loadJsonSync("data/webb_maps.json") || {};
   let URANUS_TABLE = loadJsonSync("data/uranus_moons.json");
   let NEPTUNE_TABLE = loadJsonSync("data/neptune_moons.json");
@@ -69,6 +69,7 @@
     const I = PLANET_BODIES[k].ice;
     const M = ICE_MAPS[k] || {};
     I.t0 = Date.parse(M.t_obs) || 0;
+    I.look = M.look || null;
   }
   {
     const sp = loadJsonSync("data/neptune_spots.json");
@@ -212,23 +213,29 @@
   // The left column never overlaps: solar weather round the clock at the
   // top; at the bottom the info panel, with the planet facts stacked on top
   // of it, the panel no taller than the room left between them.
+  PanelDrag.init();
   setInterval(() => {
     const ci = document.getElementById("craftinfo"), ln = document.getElementById("learn"), so = document.getElementById("solar");
     const H = window.innerHeight;
     const lnH = ln && ln.textContent.trim() ? [...ln.children].reduce((h, k) => h + k.offsetHeight, 0) : 0;
-    const ciOn = ci && !ci.hidden && getComputedStyle(ci).display !== "none";
+    // (A panel dragged elsewhere, js/ui/panels.js, no longer counts here.)
+    const ciShown = ci && !ci.hidden && getComputedStyle(ci).display !== "none";
+    const ciOn = ciShown && !PanelDrag.moved("craftinfo");
+    if (ciShown && !ciOn) ci.style.maxHeight = H - 60 + "px";
+    const soOn = so && !so.classList.contains("off") && !PanelDrag.moved("solar");
+    if (so && PanelDrag.moved("solar")) so.style.maxHeight = H - 32 + "px";
     // On a short screen the solar box gives up its lowest lines first.
-    if (so && !so.classList.contains("off")) {
+    if (soOn) {
       const below = 70 + (lnH ? lnH + 12 : 0) + (ciOn ? Math.min(ci.offsetHeight, 166) + 12 : 0) + 12;
       const mh = Math.max(160, H - 16 - below) + "px";
       if (so.style.maxHeight !== mh) so.style.maxHeight = mh;
     }
-    const top = so && !so.classList.contains("off") ? so.getBoundingClientRect().bottom + 12 : 110;
+    const top = soOn ? so.getBoundingClientRect().bottom + 12 : 110;
     // The zoom column (centred on the right) moves down clear of the list
     // of coming events when the screen is short.
     const zm = document.getElementById("zoom"), ev = document.getElementById("events");
     if (zm && ev) {
-      const eb = ev.offsetHeight ? ev.getBoundingClientRect().bottom + 12 : 0;
+      const eb = ev.offsetHeight && !PanelDrag.moved("events") ? ev.getBoundingClientRect().bottom + 12 : 0;
       // Too tall for the room between the events and the legend: a shorter
       // zoom track (its slider works in fractions of its height).
       const lg = document.querySelector(".legend");
@@ -253,6 +260,7 @@
       const b = ciOn ? 70 + ci.offsetHeight + 12 + "px" : "";
       if (ln.style.bottom !== b) ln.style.bottom = b;
     }
+    PanelDrag.apply();
   }, 250);
   // "Happening now": fly to a live target's own view.
   zoomControl.onTarget = (id) => {
@@ -272,6 +280,7 @@
   }
   if (Number.isFinite(mem.focus)) state.focus = mem.focus;
   if (Number.isFinite(mem.sunView)) state.sunView = mem.sunView;
+  if (mem.showFields) state.showFields = true;
   if (mem.planetViews && typeof mem.planetViews === "object") {
     for (const [k, v] of Object.entries(mem.planetViews)) if (planetBodies[k] && Number.isFinite(v)) planetBodies[k].setView(v);
   }
@@ -280,6 +289,7 @@
   let saveMemory = function saveMemory() {
     mem.focus = state.focus | 0;
     mem.sunView = state.sunView | 0;
+    mem.showFields = !!state.showFields;
     mem.planetViews = {};
     for (const [k, pb] of Object.entries(planetBodies)) mem.planetViews[k] = pb.view;
     const cam = rig.snapshot();
@@ -318,9 +328,17 @@
     } else state.sunView = ((state.sunView | 0) + 1) % SUN_VIEWS.length;
     saveMemory();
   };
+  // The "Magnetic field" button. At Jupiter, back off far enough to see it.
+  zoomControl.onFields = () => {
+    state.showFields = !state.showFields;
+    if (state.showFields && rig.body === "jupiter" && rig.alt < 1.2e6) rig.zoomTo(1.7e6);
+    if (state.showFields && rig.body === "ganymede" && rig.alt < 1.2e4) rig.zoomTo(1.6e4);
+    saveMemory();
+  };
   let syncSunViewProp = function syncSunViewProp() {
     syncProp("focus", "focus");
     syncProp("sunView", "sunView");
+    syncProp("showFields", "showFields");
   };
   let imagery = new Imagery(earth);
   let clouds = new Clouds(earth);

@@ -239,12 +239,25 @@ let SATURN_RING = {
 // in the planet's local frame (equatorial radius 1, +y north); L: unit vector to
 // the Sun in that frame. Returns the share of sunlight that gets through the
 // rings. The texture is sampled unconditionally (no derivatives in branches).
+// The strip's opacity as an optical depth (looking straight down), fitted to
+// what Cassini's occultations measured: B ring 1.5 and up, A ring about 0.5, C
+// ring and Cassini Division about 0.1. How solid a ring looks then follows
+// from the angle it is seen or lit at.
+let RING_TAU_GLSL = (
+  /* glsl */
+  `
+float ringTau(float a) {
+  return 0.37 * pow(-log(1.0 - min(a, 0.985)), 2.16);
+}
+`
+);
 let RING_SHADOW_GLSL = (
   /* glsl */
   `
 uniform sampler2D uRingTex;
 uniform vec2 uRingR;
 uniform float uRingOn;
+${RING_TAU_GLSL}
 float ringTransmit(vec3 P, vec3 L) {
   float ly = abs(L.y) < 1e-5 ? 1e-5 : L.y;
   float t = -P.y / ly;
@@ -252,7 +265,7 @@ float ringTransmit(vec3 P, vec3 L) {
   float r = length(Q.xz);
   float u = (r - uRingR.x) / max(uRingR.y - uRingR.x, 1e-6);
   float a = texture2D(uRingTex, vec2(clamp(u, 0.0, 1.0), 0.5)).a;
-  float tr = 1.0 - a * 0.95;
+  float tr = exp(-ringTau(a) / max(abs(L.y), 0.02));
   bool hit = uRingOn > 0.5 && t > 0.0 && u >= 0.0 && u <= 1.0;
   return hit ? tr : 1.0;
 }
@@ -294,6 +307,14 @@ uniform vec4 uNArc[3];
 uniform float uArcRing;
 varying vec3 vLocal;
 ${LOG_FRAG}
+${RING_TAU_GLSL}
+float rhash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float rnoise(vec2 x, float wrap) {
+  vec2 i = floor(x), f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  float y1 = mod(i.y + 1.0, wrap);
+  return mix(mix(rhash(i), rhash(i + vec2(1.0, 0.0)), f.x), mix(rhash(vec2(i.x, y1)), rhash(vec2(i.x + 1.0, y1)), f.x), f.y);
+}
 vec4 narrowRings(float r) {
   float pw = max(fwidth(r), 1e-7);
   float a = 0.0;
@@ -319,7 +340,7 @@ vec4 narrowRings(float r) {
     a = 1.0 - (1.0 - a) * (1.0 - clamp(k, 0.0, 1.0));
   }
   // Dark, sooty material, not Saturn's bright ice.
-  return vec4(0.36, 0.34, 0.32, a);
+  return vec4(0.45, 0.43, 0.41, a);
 }
 void main() {
   float r = length(vLocal.xz);
@@ -352,8 +373,54 @@ void main() {
     // opposite sides: only what filters through, most where the ring is thin
     c = base * (0.25 * (1.0 - t.a * 0.7) * gate);
   }
-  c *= (1.0 - shadow) * uGain;
   float alpha = t.a * 0.95;
+  if (uNarrow < 0.5) {
+    // Saturn's rings. The strip's colours are already dimmed by its opacity:
+    // undo that, and take off its bluish cast (the ice is cream-coloured).
+    vec3 ice = pow(clamp(t.rgb / max(t.a, 0.12), 0.0, 1.0), vec3(2.2));
+    ice = mix(vec3(dot(ice, vec3(0.3, 0.6, 0.1))), ice, 0.6) * vec3(1.1, 0.98, 0.8);
+    float tau = ringTau(t.a);
+    // The ringlets' own light and dark, brought out against their surroundings.
+    vec4 wide = textureLod(uRingTex, vec2(clamp(u, 0.0, 1.0), 0.5), log2(float(textureSize(uRingTex, 0).x)) - 5.6);
+    float line = clamp((t.a - wide.a) * 2.4 + (dot(t.rgb, vec3(0.33)) - dot(wide.rgb, vec3(0.33))) * 2.4, -0.5, 0.4);
+    ice *= 1.0 + line;
+    // The A ring is a little darker and greyer than the thick B ring.
+    ice *= mix(vec3(0.76, 0.78, 0.82), vec3(1.0), smoothstep(0.55, 1.6, tau));
+    // Close in: faint clumps drawn out along the orbits (modelled).
+    float pr = max(fwidth(r), 1e-7), az = (atan(vLocal.z, vLocal.x) / 6.2831853 + 0.5);
+    float g1 = 1.0 - smoothstep(0.0006, 0.002, pr), g2 = 1.0 - smoothstep(0.00018, 0.0006, pr);
+    ice *= 1.0 + ((rnoise(vec2(r * 420.0, az * 220.0), 220.0) - 0.5) * 0.22 * g1 + (rnoise(vec2(r * 1500.0, az * 900.0), 900.0) - 0.5) * 0.24 * g2) * smoothstep(0.1, 0.5, tau);
+    // The A ring's particles gather in slanted wakes, so its brightness
+    // changes round the ring with the angle you see them at (measured: about
+    // a tenth, twice round).
+    vec2 rd2 = normalize(vLocal.xz), vd2 = V.xz / max(length(V.xz), 1e-4);
+    float an = atan(rd2.x * vd2.y - rd2.y * vd2.x, dot(rd2, vd2));
+    float wake = smoothstep(2.02, 2.05, r) * smoothstep(0.02, 0.2, length(V.xz));
+    ice *= 1.0 + 0.11 * wake * cos(2.0 * (an - 1.15));
+    float mu = max(abs(V.y), 0.02), mu0 = max(sinE, 0.004);
+    // The C ring and the Cassini Division are darker, dirtier ice.
+    ice *= mix(0.45, 1.0, smoothstep(0.08, 0.5, tau));
+    alpha = 1.0 - exp(-tau / mu);
+    if (V.y * L.y > 0.0) {
+      // Lit side: single scattering, brightest with the Sun behind you.
+      float s = 2.0 * mu0 / (mu + mu0) * (1.0 - exp(-tau * (1.0 / mu + 1.0 / mu0)));
+      float ph = 0.5 + 0.5 * dot(V, L);
+      c = ice * 2.7 * clamp(s, 0.0, 1.25) * (0.45 + 0.55 * ph * ph) * gate / max(alpha, 0.05);
+    } else {
+      // Unlit side: what filters through. Thin rings glow, thick ones are dark.
+      float d = mu - mu0;
+      float s = abs(d) < 0.004 ? tau / mu * exp(-tau / mu) : mu0 / d * (exp(-tau / mu) - exp(-tau / mu0));
+      c = ice * (2.2 * max(s, 0.0) + 0.012) * gate / max(alpha, 0.05);
+    }
+  }
+  c *= (1.0 - shadow) * uGain;
+  if (uNarrow < 0.5) {
+    // Saturnshine: the planet's sunlit face lights the rings beside it, so
+    // the part in its shadow is dim, not black.
+    vec3 toP = -normalize(vLocal);
+    float face = 0.5 - 0.5 * dot(toP, L);
+    c += pow(clamp(t.rgb / max(t.a, 0.12), 0.0, 1.0), vec3(2.2)) * vec3(1.0, 0.86, 0.6) * 0.06 * face * face / (r * r) * smoothstep(0.02, 0.4, t.a);
+  }
   if (alpha < 0.004) discard;
   gl_FragColor = vec4(pow(min(c, vec3(1.0)), vec3(1.0 / 2.2)), alpha);
   logFrag();
@@ -691,8 +758,8 @@ float iceShift(float beta) {
 
 // Notes shown while one of these is in focus.
 let ICE_NOTES = {
-  uranus: "Uranus \xB7 day 17 h 14 min 52 s (Hubble, 2025) \xB7 tipped 97.8\xB0, spins backwards \xB7 clouds from Hubble OPAL 2026, moved by measured winds",
-  neptune: "Neptune \xB7 day 15 h 58 min \xB7 tilted 28.3\xB0 \xB7 clouds from Hubble OPAL 2026, moved by measured winds",
+  uranus: "Uranus \xB7 day 17 h 14 min 52 s \xB7 tipped 97.8\xB0, spins backwards \xB7 colour and clouds measured by Hubble; finest wisps are modelled",
+  neptune: "Neptune \xB7 day 15 h 58 min \xB7 tilted 28.3\xB0 \xB7 colour and clouds measured by Hubble; finest wisps are modelled",
   triton: "Triton \xB7 orbits backwards \xB7 Only part of Triton has been photographed (Voyager 2, 1989)",
   miranda: "Miranda \xB7 Voyager 2 saw only the southern hemisphere (1986); the rest is unmapped",
   ariel: "Ariel \xB7 Voyager 2 saw only the southern hemisphere (1986); the rest is unmapped",

@@ -383,59 +383,296 @@ let CraftLook = {
   }
 };
 
-// ---- Webb's latest photos (data/webb-gallery.json, written daily by the fetcher) ----
-let WEBB_GALLERY = { doc: null, at: 0, node: null, loading: null };
-let webbGalleryLoad = function webbGalleryLoad() {
-  const now = Date.now();
-  if (WEBB_GALLERY.loading || WEBB_GALLERY.doc && now - WEBB_GALLERY.at < 6 * 36e5) return;
-  WEBB_GALLERY.loading = fetch("data/webb-gallery.json", { cache: "no-store" }).then((r) => r.ok ? r.json() : null).then((doc) => {
-    WEBB_GALLERY.at = Date.now();
-    if (doc && Array.isArray(doc.items) && (!WEBB_GALLERY.doc || doc.generated !== WEBB_GALLERY.doc.generated)) {
-      WEBB_GALLERY.doc = doc;
-      WEBB_GALLERY.node = null; // rebuilt on next use
+// ---- Webb's latest photos ----
+// Read straight from ESA/Webb's public image feed (it allows web pages to),
+// only while Webb is selected and at most every 6 hours; the photos are kept
+// in the browser's store for offline. Until that answers, or when it can't:
+// the last set, or data/webb-gallery.json (the local fetcher's copy).
+// The same choice of pictures as fetcher/webb_gallery.py: observations only,
+// one per release, each with the credit line from its own page.
+let WEBB_GALLERY = { items: null, t: 0, tried: 0, failed: false, loading: null, i: 0, node: null, view: null };
+let WEBB_FEED = "https://esawebb.org/images/feed/";
+let WEBB_NOT_PHOTO = /spectr(um|a|al\b|oscop)|\bchart|diagram|graphic|\bgraphs?\b|\bplot\b|light curve|artist|impression|illustrat|\bconcept\b|animation|render|calendar|cover page|poster|compass|annotated|\blogo\b|timeline|comparison|\bscale\b|model of|simulation|transmission/i;
+let webbTidy = (s) => String(s || "").replace(/\s+/g, " ").trim();
+// Where in the sky a photo was taken, from its page: J2000 [RA, Dec] in
+// degrees, or null when the page does not say.
+let webbSkyPos = function webbSkyPos(page) {
+  const cell = (re) => {
+    const h = [...page.querySelectorAll("th")].find((x) => re.test(webbTidy(x.textContent)));
+    return h && h.nextElementSibling ? webbTidy(h.nextElementSibling.textContent) : "";
+  };
+  const sexa = (s) => {
+    const n = (s.match(/\d+(\.\d+)?/g) || []).map(Number);
+    return n.length === 3 ? (/^\s*[-\u2212]/.test(s) ? -1 : 1) * (n[0] + n[1] / 60 + n[2] / 3600) : NaN;
+  };
+  const ra = sexa(cell(/^Position \(RA\)/i)) * 15, dec = sexa(cell(/^Position \(Dec\)/i));
+  return ra >= 0 && ra < 360 && Math.abs(dec) <= 90 ? [ra, dec] : null;
+};
+let webbFeedItems = async function webbFeedItems(have) {
+  const text = async (url) => {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error("Webb photos " + r.status);
+    return r.text();
+  };
+  // DOMParser documents are inert: nothing in them runs or loads.
+  const parse = (s, type) => new DOMParser().parseFromString(s, type);
+  const feed = parse(await text(WEBB_FEED), "text/xml");
+  const out = [], seen = new Set();
+  for (const it of feed.querySelectorAll("channel > item")) { // newest first
+    if (out.length >= 5) break;
+    const get = (tag) => webbTidy(it.querySelector(tag) && it.querySelector(tag).textContent);
+    const title = get("title"), link = get("link");
+    const m = /^https:\/\/esawebb\.org\/images\/([A-Za-z0-9-]+)\/?$/.exec(link);
+    const enc = it.querySelector("enclosure");
+    const url = enc ? enc.getAttribute("url") || "" : "";
+    if (!m || !url.startsWith("https://cdn.esawebb.org/archives/images/screen/")) continue;
+    const release = m[1].replace(/(\d)[a-z]$/, "$1");
+    if (seen.has(release)) continue;
+    const words = /\[\s*Image\s+description([\s\S]*?)\]/i.exec(parse(get("description"), "text/html").body.textContent);
+    if (WEBB_NOT_PHOTO.test(title) || words && WEBB_NOT_PHOTO.test(words[1])) continue;
+    const old = have.find((x) => x.link === link && x.blob && x.pos !== void 0);
+    if (old) {
+      out.push(old);
+      seen.add(release);
+      continue;
     }
-  }).catch(() => {
-    WEBB_GALLERY.at = Date.now();
-  }).finally(() => {
-    WEBB_GALLERY.loading = null;
+    // Its own page says what kind of picture it is, and whom to credit.
+    const page = parse(await text(link), "text/html");
+    const row = [...page.querySelectorAll("th")].find((h) => /^type:?$/i.test(webbTidy(h.textContent)));
+    const type = row && row.nextElementSibling ? webbTidy(row.nextElementSibling.textContent) : "";
+    const credit = webbTidy(page.querySelector(".credit") && page.querySelector(".credit").textContent);
+    if (type.toLowerCase() !== "observation" || !credit) continue;
+    if (page.querySelector('th + td a[href*="/category/graphics/"], th + td a[href*="/category/illustrations/"], th + td a[href*="/category/artwork/"], th + td a[href*="/category/charts/"]')) continue;
+    if (credit.includes(":") && WEBB_NOT_PHOTO.test(credit.split(":")[0])) continue;
+    const t = Date.parse(get("pubDate"));
+    const pic = await fetch(url);
+    const blob = pic.ok ? await pic.blob() : null;
+    if (!blob || blob.type !== "image/jpeg") continue;
+    out.push({ title, link, credit, date: Number.isFinite(t) ? new Date(t).toISOString().slice(0, 10) : "", pos: webbSkyPos(page), blob });
+    seen.add(release);
+  }
+  if (!out.length) throw new Error("Webb photos: none in the feed");
+  return out;
+};
+// Show a set; the photo being looked at stays in view when it is in both.
+let webbGalleryTake = function webbGalleryTake(items, t) {
+  const G = WEBB_GALLERY, cur = G.items && G.items[G.i], old = G.items || [];
+  G.items = items.map((x) => {
+    const o = old.find((p) => p.blob && p.blob === x.blob);
+    return { ...x, src: x.blob ? (o ? o.src : URL.createObjectURL(x.blob)) : "data/" + x.file };
   });
+  G.t = t;
+  for (const o of old) if (o.blob && !G.items.some((x) => x.src === o.src)) URL.revokeObjectURL(o.src);
+  G.i = Math.max(0, cur ? G.items.findIndex((x) => x.link === cur.link) : 0);
+  webbGalleryShow();
+};
+let webbGalleryLoad = function webbGalleryLoad() {
+  const G = WEBB_GALLERY, now = Date.now();
+  if (G.loading || now - G.tried < (G.failed ? 5 * 6e4 : 6 * 36e5)) return;
+  G.loading = (async () => {
+    let kept = await kvGet("webb-photos");
+    if (!kept || !Array.isArray(kept.items) || !kept.items.length) kept = null;
+    if (!G.items) {
+      if (kept) webbGalleryTake(kept.items, kept.t);
+      const doc = await fetch("data/webb-gallery.json", { cache: "no-store" }).then((r) => r.ok ? r.json() : null).catch(() => null);
+      const t = doc && Array.isArray(doc.items) && doc.items.length ? Date.parse(doc.generated) || 0 : 0;
+      if (t > G.t) webbGalleryTake(doc.items, t);
+    }
+    // (Sets kept before photos had a sky position are read again.)
+    if (!kept || now - kept.t > 6 * 36e5 || kept.items.some((x) => x.pos === void 0)) {
+      const items = await webbFeedItems(kept ? kept.items : []);
+      webbGalleryTake(items, Date.now());
+      await kvSet("webb-photos", { t: G.t, items });
+    }
+    G.failed = false;
+  })().catch((err) => {
+    G.failed = true;
+    note(err);
+  }).finally(() => {
+    G.tried = Date.now();
+    G.loading = null;
+    webbGalleryShow();
+  });
+};
+let webbDate = (t) => new Date(t).toLocaleDateString(I18N.dateLocale(void 0), { year: "numeric", month: "short", day: "numeric" });
+// Clicks here must not reach the globe or start a drag.
+let webbButton = function webbButton(cls, text, title, fn) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = cls;
+  b.textContent = text;
+  b.title = title;
+  b.setAttribute("aria-label", title);
+  b.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    fn();
+  });
+  return b;
+};
+let webbStep = function webbStep(d) {
+  const G = WEBB_GALLERY, n = G.items ? G.items.length : 0;
+  if (!n) return;
+  G.i = (G.i + d + n) % n;
+  webbGalleryShow();
+};
+// The picture, title, date and credit, for the panel and the large view.
+let webbCaption = function webbCaption() {
+  const cap = document.createElement("figcaption");
+  cap._b = cap.appendChild(document.createElement("b"));
+  cap._b.setAttribute("data-noi18n", "");
+  cap._d = cap.appendChild(document.createElement("span"));
+  cap._d.className = "wg-date";
+  cap._c = cap.appendChild(document.createElement("span"));
+  cap._c.className = "wg-credit";
+  cap._c.setAttribute("data-noi18n", "");
+  return cap;
+};
+let webbFill = function webbFill(img, cap, it) {
+  if (img.getAttribute("src") !== it.src) img.src = it.src;
+  img.alt = it.title;
+  const set = (e, s) => {
+    if (e._s !== s) e.textContent = e._s = s;
+  };
+  set(cap._b, it.title);
+  set(cap._d, it.date ? webbDate(it.date + "T12:00:00") : "");
+  // The names stay as written; only "Credit:" is translated (as one text, the
+  // page translator would take it for another "{x}: {y} {date}" line).
+  const tpl = "Credit: {who}";
+  set(cap._c, (I18N.exact && I18N.exact.get(tpl) || tpl).replace("{who}", () => it.credit));
+};
+// The photo whose place js/core/sky.js marks while Webb is in focus.
+let webbSkyMark = function webbSkyMark() {
+  const G = WEBB_GALLERY, it = G.items && G.items[G.i];
+  return it && it.pos ? it : null;
+};
+// Turn the camera, still at Webb, toward the place the photo shows. Webb sits
+// a little below it, so neither hides the other. Any click or wheel ends it.
+let webbSkyLook = function webbSkyLook() {
+  const pb = planetBodies.webb, it = webbSkyMark();
+  if (!pb || !it) return;
+  const d = Math.max(1, rig.camera.position.distanceTo(pb.pos));
+  rig.interrupt();
+  const up = new Vector3(0, 1, 0);
+  let last = null;
+  rig.startShot((dt) => {
+    const now = webbSkyMark(), dir = now && sky.j2000Dir(now.pos[0], now.pos[1]);
+    if (dir) {
+      // The next photo: glide over to its place.
+      dir.normalize();
+      const far = !!last && last.angleTo(dir) > 1e-3;
+      last = far ? last.lerp(dir, 1 - Math.exp(-3 * (dt || 0.03))).normalize() : dir;
+      if (rig.shot) rig.shot.moving = far;
+    }
+    if (!last) return null;
+    const side = new Vector3().crossVectors(last, up);
+    if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
+    const v = new Vector3().crossVectors(side.normalize(), last);
+    const pos = pb.pos.clone().addScaledVector(last, -d).addScaledVector(v, d * 0.16);
+    return { pos, look: pos.clone().addScaledVector(last, d), up: v };
+  }, 3);
 };
 let webbGalleryNode = function webbGalleryNode() {
   webbGalleryLoad();
-  const doc = WEBB_GALLERY.doc;
-  if (!doc || !doc.items.length) return null;
-  if (WEBB_GALLERY.node) return WEBB_GALLERY.node;
-  const box = document.createElement("div");
-  box.className = "webb-gallery";
-  const h = document.createElement("h3");
-  h.textContent = "Webb's latest photos";
-  box.appendChild(h);
-  for (const it of doc.items.slice(0, 5)) {
-    const f = document.createElement("figure");
-    const img = document.createElement("img");
-    img.decoding = "async";
-    img.loading = "lazy";
-    img.alt = it.title;
-    img.src = "data/" + it.file;
-    const cap = document.createElement("figcaption");
-    const b = document.createElement("b");
-    b.textContent = it.title;
-    const d = document.createElement("span");
-    d.className = "wg-date";
-    d.textContent = it.date ? new Date(it.date + "T12:00:00Z").toLocaleDateString(I18N.dateLocale(void 0), { year: "numeric", month: "short", day: "numeric" }) : "";
-    const cr = document.createElement("span");
-    cr.className = "wg-credit";
-    cr.textContent = "Credit: " + it.credit;
-    cap.append(b, d, cr);
-    f.append(img, cap);
-    box.appendChild(f);
+  const G = WEBB_GALLERY;
+  if (!G.node) {
+    const box = G.node = document.createElement("div");
+    box.className = "webb-gallery webb-pics";
+    box.appendChild(document.createElement("h3")).textContent = "Webb's latest photos";
+    box._fig = box.appendChild(document.createElement("figure"));
+    const big = webbButton("wg-open", "", "Show larger", webbViewOpen);
+    box._img = big.appendChild(document.createElement("img"));
+    box._img.decoding = "async";
+    box._cap = webbCaption();
+    box._fig.append(big, box._cap);
+    box._note = box.appendChild(document.createElement("p"));
+    box._note.className = "wg-license";
+    box._nav = box.appendChild(document.createElement("div"));
+    box._nav.className = "wg-nav";
+    box._n = document.createElement("span");
+    const lic = document.createElement("span");
+    lic.className = "wg-lic";
+    lic.textContent = "ESA/Webb, CC BY 4.0";
+    box._nav.append(webbButton("wg-step", "\u2039", "Previous photo", () => webbStep(-1)), box._n, webbButton("wg-step", "\u203A", "Next photo", () => webbStep(1)), lic);
+    box._sky = webbButton("wg-step wg-sky", "Show in the sky", "Show in the sky", webbSkyLook);
+    box._nav.insertBefore(box._sky, lic);
   }
-  const lic = document.createElement("p");
-  lic.className = "wg-license";
+  webbGalleryShow();
+  return G.node;
+};
+let webbGalleryShow = function webbGalleryShow() {
+  const G = WEBB_GALLERY, box = G.node;
+  if (!box) return;
+  const it = G.items && G.items[G.i];
+  box._fig.hidden = box._nav.hidden = !it;
+  let msg = "";
+  if (!it) msg = G.loading ? "Getting Webb's latest photos\u2026" : "Webb's photos are not available right now.";
+  else if (G.failed) msg = `Photos last updated ${webbDate(G.t)}. Newer ones can't be loaded right now.`;
+  if (box._note._s !== msg) box._note.textContent = box._note._s = msg;
+  box._note.hidden = !msg;
+  if (!it) return;
+  const count = `${G.i + 1} / ${G.items.length}`;
+  webbFill(box._img, box._cap, it);
+  if (box._n.textContent !== count) box._n.textContent = count;
+  box._sky.hidden = !it.pos;
+  if (G.view) {
+    webbFill(G.view._img, G.view._cap, it);
+    G.view._n.textContent = count;
+  }
+  webbGalleryFit();
+};
+// The picture takes the room the panel has left (js/main.js sets the panel's
+// tallest height); on a short screen the text about Webb gives way first.
+let webbGalleryFit = function webbGalleryFit() {
+  const box = WEBB_GALLERY.node, el = document.getElementById("craftinfo");
+  if (!el || !box || !el.contains(box) || box._fig.hidden) return;
+  const cs = getComputedStyle(el), max = parseFloat(cs.maxHeight);
+  if (!(max > 0)) return;
+  const img = box._img, about = el._info;
+  const pad = cs.boxSizing === "border-box" ? 0 : parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+  if (about && !about.hidden) box._about = about.offsetHeight + 6;
+  const rest = el.scrollHeight - img.offsetHeight - (about && !about.hidden ? box._about : 0);
+  let room = max + pad - rest - (box._about || 0);
+  const tight = room < 110;
+  if (tight) room += box._about || 0;
+  if (about && about.hidden !== tight) about.hidden = tight;
+  const h = Math.round(clamp2(room, 60, 230)) + "px";
+  if (img.style.height !== h) img.style.height = h;
+};
+// One photo over the main screen; a click anywhere, or Esc, closes it.
+let webbViewKey = function webbViewKey(ev) {
+  if (ev.key === "Escape") webbViewClose();
+  else if (ev.key === "ArrowLeft") webbStep(-1);
+  else if (ev.key === "ArrowRight") webbStep(1);
+  else return;
+  ev.stopPropagation();
+  ev.preventDefault();
+};
+let webbViewOpen = function webbViewOpen() {
+  const G = WEBB_GALLERY;
+  if (G.view || !G.items) return;
+  const v = G.view = document.createElement("div");
+  v.className = "webb-view";
+  v._img = v.appendChild(document.createElement("img"));
+  const bar = v.appendChild(document.createElement("div"));
+  bar.className = "wv-bar";
+  v._cap = webbCaption();
+  v._n = document.createElement("span");
+  bar.append(webbButton("wg-step", "\u2039", "Previous photo", () => webbStep(-1)), v._n, webbButton("wg-step", "\u203A", "Next photo", () => webbStep(1)), v._cap);
+  const lic = v._cap.appendChild(document.createElement("span"));
+  lic.className = "wg-credit";
   lic.textContent = "ESA/Webb, CC BY 4.0";
-  box.appendChild(lic);
-  WEBB_GALLERY.node = box;
-  return box;
+  v.appendChild(webbButton("wg-step wv-close", "\u2715", "Close", webbViewClose));
+  v.addEventListener("click", webbViewClose);
+  (document.getElementById("mainui") || document.body).appendChild(v);
+  window.addEventListener("keydown", webbViewKey, true);
+  webbGalleryShow();
+};
+let webbViewClose = function webbViewClose() {
+  const G = WEBB_GALLERY;
+  if (!G.view) return;
+  G.view.remove();
+  G.view = null;
+  window.removeEventListener("keydown", webbViewKey, true);
 };
 
 // ---- Info panel extras: light time for every craft, Webb's gallery ----
@@ -461,14 +698,12 @@ let craftInfoExtra = function craftInfoExtra(c) {
   }
   return n;
 };
-// Register once the spacecraft module exists (it may be spliced before or
-// after this file; it is created at start-up, so a short retry is enough).
-let craftLookRegister = function craftLookRegister(tries = 0) {
+// Called at the end of the spacecraft start-up (js/spacecraft/spacecraft.js),
+// before the first frame: SunX then wraps these with its own lines, and would
+// wrap nothing (no light time, no Webb photos) if it came first.
+let craftLookRegister = function craftLookRegister() {
   const S = typeof Spacecraft !== "undefined" ? Spacecraft : null;
-  if (!S || !Array.isArray(S.list) || !S.list.length) {
-    if (tries < 120) setTimeout(() => craftLookRegister(tries + 1), 500);
-    return;
-  }
+  if (!S || !Array.isArray(S.list) || !S.list.length) return;
   S.infoExtras = S.infoExtras || {};
   for (const c of S.list) {
     // Not the small bodies (70-smallbodies.js): they have extras of their own.
@@ -477,9 +712,7 @@ let craftLookRegister = function craftLookRegister(tries = 0) {
   if (S.labelExtras && typeof S.labelExtras === "object") {
     for (const c of S.list) if (CraftLook.labelText(c) !== null || ["voyager1", "voyager2"].includes(craftKind(c))) S.labelExtras[c.key] = (x) => CraftLook.labelText(x);
   }
-  if (S.list.some((c) => craftKind(c) === "webb")) webbGalleryLoad();
 };
-setTimeout(() => craftLookRegister(), 0);
 
 // Browser testing only (index.html?dbg=1).
 if (new URLSearchParams(location.search).has("dbg")) window.__craftLook = { CraftLook, loadScmModel, webbGalleryNode, craftInfoExtra, fmtLightTime, craftKind };

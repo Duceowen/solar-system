@@ -48,4 +48,17 @@ try:
 except Exception:
     fs.log.exception("sun failed")
     rc = 1
+# Snow and sea ice, the week's volcanoes, and Webb's newest photos.
+try:
+    import fetch_earthdata
+    rc |= fetch_earthdata.run([], fs.log) or 0
+except Exception:
+    fs.log.exception("earth data failed")
+    rc = 1
+try:
+    import webb_gallery
+    rc |= webb_gallery.run() or 0
+except Exception:
+    fs.log.exception("webb gallery failed")
+    rc = 1
 sys.exit(1 if rc else 0)

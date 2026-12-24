@@ -737,7 +737,7 @@ let neoInfoExtra = function neoInfoExtra(c) {
   const t = cadMs(f.cd_tdb);
   const now = Spacecraft._sky ? Spacecraft._sky.date.getTime() : Date.now();
   const km = f.dist_au * AU_KM;
-  return `<p>${t < now ? "Passed" : "Passes"} closest to the Earth on ${neoLocal(t)} (your time): ${Math.round(km).toLocaleString("en-US")} km from the Earth's centre, ${(km / SB_LD_KM).toFixed(2)} times the Moon's distance, at ${f.v_rel.toFixed(1)} km/s.</p><p>Close approach data: NASA JPL CNEOS. Position: JPL Horizons.</p>`;
+  return `<p>${t < now ? "Passed" : "Passes"} closest to the Earth on ${neoLocal(t)} (your time): ${Math.round(km).toLocaleString("en-US")} km from the Earth's centre, ${(km / SB_LD_KM).toFixed(2)} times the Moon's distance, at ${f.v_rel.toFixed(1)} km/s.</p><p class="sc-stale">Close approach data: NASA JPL CNEOS. Position: JPL Horizons.</p>`;
 };
 // The Earth's panel: the next close approaches, and Apophis.
 let NeoPanel = {
@@ -745,24 +745,33 @@ let NeoPanel = {
   _key: "",
   build(now) {
     const L = SB_LISTS;
-    const ahead = (L.flybys || []).map((f) => ({ f, t: cadMs(f.cd_tdb) })).filter((x) => x.t > now - 36e5).sort((a, b) => a.t - b.t).slice(0, 5);
+    const ahead = (L.flybys || []).map((f) => ({ f, t: cadMs(f.cd_tdb) })).filter((x) => x.t > now - 36e5).sort((a, b) => a.t - b.t).slice(0, 3);
     const key = ahead.map((x) => x.f.key).join(",") + "|" + Math.floor(now / 6e4);
     if (this._node && key === this._key) return this._node;
     this._key = key;
+    // One row each: name and time, then how close and how big. (The credits
+    // for the whole panel are one line at its end: SunX._earthNode.)
     const el = document.createElement("div");
-    const p0 = el.appendChild(document.createElement("p"));
-    p0.textContent = ahead.length ? "Asteroids passing closer than 10 times the Moon's distance:" : "No asteroid is known to pass closer than 10 times the Moon's distance in the next 60 days.";
+    const add = (tag, cls, text, to = el) => {
+      const e = to.appendChild(document.createElement(tag));
+      if (cls) e.className = cls;
+      if (text) e.textContent = text;
+      return e;
+    };
+    add("h4", "", "Asteroids passing by");
+    if (!ahead.length) add("p", "dim", "No asteroid is known to pass closer than 10 times the Moon's distance in the next 60 days.");
     for (const { f, t } of ahead) {
-      const p = el.appendChild(document.createElement("p"));
-      const km = f.dist_au * AU_KM;
-      const nm = f.name.replace(/^\((.*)\)$/, "$1");
-      p.textContent = `${nm}: ${neoLocal(t)}, ${Math.round(km).toLocaleString("en-US")} km (${(km / SB_LD_KM).toFixed(1)} Moon distances), ${f.v_rel.toFixed(1)} km/s, ${neoSizeText(f)}.`;
+      const row = add("div", "pn-row");
+      add("b", "", f.name.replace(/^\((.*)\)$/, "$1"), row);
+      add("span", "", neoLocal(t), row);
+      add("div", "pn-sub", `${(f.dist_au * AU_KM / SB_LD_KM).toFixed(1)} Moon distances · ${neoSizeText(f)}`);
     }
     const a = L.apophis;
     if (a) {
       const t = cadMs(a.cd_tdb.replace(/^(\d{4})-(\d\d)-/, (m, y, mo) => `${y}-${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+mo - 1]}-`));
       const d = t - now;
-      const p = el.appendChild(document.createElement("p"));
+      // Only when it is near: the last 30 days, and 3 days after.
+      const p = d > 30 * 864e5 || d < -3 * 864e5 ? document.createElement("p") : el.appendChild(document.createElement("p"));
       p.className = "sc-status";
       const km = Math.round(a.dist_au * AU_KM / 1000) * 1000;
       if (d > 0) {
@@ -770,13 +779,40 @@ let NeoPanel = {
         p.textContent = `Apophis (about ${Math.round(a.diameter_km * 1000)} m across) passes by the Earth in ${days.toLocaleString("en-US")} days ${hours} hours: ${neoLocal(t, true)} (your time), about ${km.toLocaleString("en-US")} km from the Earth's centre. That close approach will be seen without a telescope from Europe, Africa and western Asia.`;
       } else p.textContent = `Apophis passed by the Earth on ${neoLocal(t, true)}, about ${km.toLocaleString("en-US")} km from the Earth's centre.`;
     }
-    const cr = el.appendChild(document.createElement("p"));
-    cr.className = "sc-stale";
-    cr.textContent = "Data: NASA JPL CNEOS close approach data.";
     this._node = el;
     return el;
   }
 };
+// Where the panels on screen are, so labels in the sky (a flyby's long
+// "closest approach" text above all) are not drawn underneath their text.
+// Measured twice a second on a timer, never while a frame is being built;
+// Sky._placeTiered asks hits() for each label. box: [x0, y0, x1, y1] in the
+// label layer's own pixels (a layer is one pane, placed by main.js).
+let HudRects = {
+  ids: ["events", "zoom", "clock", "solar", "craftinfo", "learn", "tourcap"],
+  list: [],
+  measure() {
+    const out = [];
+    for (const id of this.ids) {
+      const el = document.getElementById(id);
+      if (!el || el.hidden) continue;
+      // (#learn itself has no height: its cards do.)
+      for (const e of el.offsetHeight ? [el] : el.children) {
+        const r = e.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) out.push([r.left - 6, r.top - 4, r.right + 6, r.bottom + 4]);
+      }
+    }
+    this.list = out;
+  },
+  hits(box, layer) {
+    if (!this.list.length) return false;
+    const x = parseFloat(layer.style.left) || 0, y = parseFloat(layer.style.top) || 0;
+    return this.list.some((r) => box[0] + x < r[2] && box[2] + x > r[0] && box[1] + y < r[3] && box[3] + y > r[1]);
+  }
+};
+SB_INIT.push(() => setInterval(() => {
+  if (!isWallpaperPaused()) HudRects.measure();
+}, 500));
 SB_LISTS_HOOKS.push((L) => {
   const S = Spacecraft;
   // The flyby rows need the live cache (read hourly): try now and after it.

@@ -1,5 +1,5 @@
 {
-  "_comment": "Guided tour (Tour button). Stops in order: body (a place in the body menu) or target (a getTourTarget id; skipped when it gives null, as live ones do when nothing is current). hold: seconds at the stop. caption: shown on arrival; {name}, {mag}, {flashes}, {lightHours} are live values from the target ({info} its first sentence; @info the body's own info text). A caption whose value is missing is left out. view: lat/lon on the body to look at (Charon: its mapped side, worked out from the New Horizons map; Earth: size on screen). Pluto is left out: from its best side about 22% of the disc is still unmapped (more than 20%).",
+  "_comment": "Guided tour (Tour button). Stops in order: body (a place in the body menu) or target (a getTourTarget id; skipped when it gives null, as live ones do when nothing is current). hold: seconds at the stop. caption: shown on arrival; {name}, {mag}, {flashes}, {lightHours} are live values from the target ({info} its first sentence; @info the body's own info text). A caption whose value is missing is left out. view: lat/lon on the body to look at (Charon: its mapped side, worked out from the New Horizons map; Earth: size on screen; a spacecraft: km from it, on its sunlit side). Stops with nothing real to see or read right now are skipped (TourCheck in js/tour/tour-targets.js). Pluto is left out: from its best side about 22% of the disc is still unmapped (more than 20%).",
   "stops": [
     { "body": "sun", "hold": 9, "caption": "The Sun. Live NASA and NOAA images show its spots as they are today." },
     { "target": "sun:flare:latest", "hold": 7, "caption": "The newest flare located on the Sun." },
@@ -12,7 +12,7 @@
     { "target": "shower:current", "hold": 6, "caption": "The {name} meteor shower is happening now." },
     { "target": "dsn:voyager1", "hold": 6, "caption": "A big radio dish on Earth in contact with Voyager 1." },
     { "target": "flyby:next", "hold": 6, "caption": "An asteroid passing close to the Earth." },
-    { "target": "webb", "hold": 6, "caption": "The Webb space telescope." },
+    { "target": "webb", "hold": 9, "view": { "km": 0.045 }, "caption": "The Webb space telescope." },
     { "body": "moon", "hold": 7, "caption": "The Moon, at its true place and phase." },
     { "body": "mars", "hold": 7, "caption": "Mars, from NASA's Viking colour globe, with a thin dusty haze." },
     { "target": "phobos", "hold": 6, "caption": "Phobos races round Mars, in its real lumpy shape." },
