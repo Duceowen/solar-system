@@ -5,6 +5,7 @@ weather, placed where they really are right now, from public NASA, NOAA, USGS
 and JPL data. Free for classrooms.
 
 - **Website:** https://duceowen.github.io/solar-system/
+- **Workshop Page* https://steamcommunity.com/sharedfiles/filedetails/?id=3856432234
 - **Windows app (for classrooms, works offline):** see
   [Releases](https://github.com/Duceowen/solar-system/releases). Unsigned:
   Windows may say "Windows protected your PC"; click More info, then Run anyway.
