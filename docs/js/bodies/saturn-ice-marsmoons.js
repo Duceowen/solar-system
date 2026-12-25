@@ -769,11 +769,11 @@ let ICE_NOTES = {
   nereid: "Nereid \xB7 a very stretched orbit, 360 days round \xB7 no map exists"
 };
 
-// How bright each moon map is drawn (like SATURN_MOON_GAIN): set from the
-// maps' own mean and the moons' albedos. All of these (geometric albedo
-// Miranda 0.32, Ariel 0.39, Umbriel 0.21, Titania 0.27, Oberon 0.23, Triton
-// 0.76) reach the same cap as Saturn's icy moons: a linear mean of 0.4.
-let ICE_MOON_GAIN = { miranda: 1.81, ariel: 1.75, umbriel: 1.3, titania: 1.07, oberon: 1.94, triton: 1.3 };
+// How bright each moon map is drawn: set from the maps' own mean, in step
+// with how much light each moon really reflects (geometric albedo: Miranda
+// 0.32, Ariel 0.39, Umbriel 0.21, Titania 0.27, Oberon 0.23, Triton 0.76;
+// Triton held back so its bright cap does not burn out).
+let ICE_MOON_GAIN = { miranda: 1.13, ariel: 1.34, umbriel: 0.53, titania: 0.57, oberon: 0.87, triton: 0.95 };
 // Moons with no map (none now: Ariel's came from the zip on its NASA 3D
 // Resources page, uranus---ariel/Uranus - Ariel.zip, after the bare
 // ariel/Ariel.tif link went dead).

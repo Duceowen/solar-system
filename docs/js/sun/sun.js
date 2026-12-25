@@ -207,6 +207,24 @@ float sunMapSoft(vec3 p) {
     `
 ${SUN_COMMON}
 uniform vec4 uSpots[24];
+// The time-lapse (js/sun/sunx.js) laid on the globe as the Earth sees it, so
+// it turns with the Sun: two frames and their mix, uVF the disc's radius /
+// half the picture, uVOn how far it is in, uVEdge where it hands over to the
+// 360-degree map (cosine of the angle from the Earth's side). uVKind: 0
+// ultraviolet, 1 visible light (a grey photo), 2 the magnetogram.
+uniform sampler2D uVA;
+uniform sampler2D uVB;
+uniform float uVMix;
+uniform float uVF;
+uniform float uVOn;
+uniform vec2 uVEdge;
+uniform float uVKind;
+// GONG's magnetic map of the whole Sun (Carrington longitude across, from 0),
+// uMagL0: the longitude facing the Earth now; uMagQ: the photos' neutral grey.
+uniform sampler2D uMag;
+uniform float uHasMag;
+uniform float uMagL0;
+uniform float uMagQ;
 varying vec3 vDir;
 varying vec3 vWp;
 ${LOG_FRAG}
@@ -236,6 +254,17 @@ void fakeActivity(vec3 p, out float spot, out float act, out float act2) {
     act2 = max(act2, 1.0 - smoothstep(w * 2.0, w * 13.0, a));
   }
 }
+vec3 filmAt(vec2 xy) {
+  vec2 t = 0.5 + vec2(xy.x, -xy.y) * uVF * 0.5;
+  vec3 a = texCR(uVA, t, vec2(1024.0));
+  return uVMix > 0.0 ? mix(a, texCR(uVB, t, vec2(1024.0)), uVMix) : a;
+}
+// The film's brightness at the disc centre: four samples 0.2 radii out, so
+// one sunspot can't skew it.
+float filmMid() {
+  float o = 0.1 * uVF;
+  return 0.25 * (texture2D(uVA, vec2(0.5 + o, 0.5)).r + texture2D(uVA, vec2(0.5 - o, 0.5)).r + texture2D(uVA, vec2(0.5, 0.5 + o)).r + texture2D(uVA, vec2(0.5, 0.5 - o)).r);
+}
 void main() {
   vec3 p = normalize(vDir);
   float mu = dot(p, uE);
@@ -246,6 +275,7 @@ void main() {
   // How far the real images are used: they show the Earth-facing side,
   // sharpest face-on. Elsewhere the simulated activity takes over.
   float obs = img ? smoothstep(0.3, 0.6, mu) : 0.0;
+  float vw = mu > 0.0 ? uVOn * smoothstep(uVEdge.x, uVEdge.y, mu) : 0.0;
   float spot, act, act2;
   fakeActivity(p, spot, act, act2);
   // The real 360-degree map, where there is one, replaces the simulated
@@ -269,6 +299,7 @@ void main() {
     float cellPx = 1.0 / max(length(fwidth(p)) * 700.0, 1e-4);
     float gran = smoothstep(1.6, 5.0, cellPx);
     I *= mix(1.0, 0.86 + 0.2 * granCells(p * 700.0) * (0.8 + 0.2 * sn3(p * 90.0)), uDetail * gran);
+    float Ig = I;
     I *= spot;
     I *= mix(1.0, clamp(mv, 0.0, 1.35), mw * (1.0 - obs));
     I *= 1.0 + 0.4 * act * m1 * m1 * (0.5 + 0.8 * sn3(p * 180.0));
@@ -284,6 +315,13 @@ void main() {
       // (against its own blur) sharpens the live picture's sunspots.
       live *= mix(1.0, clamp(mv / max(sunMapSoft(p), 0.05), 0.35, 1.25), mw);
       I *= mix(1.0, live, obs);
+    }
+    if (vw > 0.0 && uVKind > 0.5 && uVKind < 1.5) {
+      // The film without its own limb darkening (it has the Earth's view of
+      // it), under the darkening seen from here.
+      float e1 = 1.0 - mu;
+      float film = filmAt(xy).r / max(filmMid(), 0.05) / (1.0 - 0.47 * e1 - 0.23 * e1 * e1);
+      I = mix(I, Ig * clamp(film, 0.0, 1.5), vw);
     }
     // Colour: whiter at the centre, deepening to orange at the limb. The
     // solar filter is a warm yellow, deep orange at the edge.
@@ -319,6 +357,17 @@ void main() {
     if (uMode > 1.5) far *= 0.8 + 0.45 * (1.0 - muc);
     col = far;
     if (img) col = mix(far, texCR(uA, imgUv(xy, uGA), uSzA), smoothstep(0.35, 0.65, mu));
+    if (vw > 0.0) col = mix(col, filmAt(xy), vw);
+  }
+  if (uVKind > 1.5) {
+    // The magnetic view: the film in front, GONG's map round the back.
+    if (uHasMag > 0.5) {
+      vec3 l = uRotT * p;
+      float u = (atan(-l.z, l.x) + uMagL0) / 6.2831853;
+      float g = texture2D(uMag, vec2(u, asin(clamp(l.y, -1.0, 1.0)) / 3.14159265 + 0.5)).r;
+      col = mix(col, vec3(uMagQ + (g - 0.5) * 0.9), uVOn);
+    }
+    if (vw > 0.0) col = mix(col, filmAt(xy), vw);
   }
   // Flares: a bright patch where they are, following the GOES X-ray curve.
   for (int i = 0; i < 3; i++) {
@@ -486,6 +535,17 @@ void main() {
         uHasLut: { value: 0 },
         uLutMed: { value: 0.4 },
         uShow: { value: 1 },
+        uVA: { value: null },
+        uVB: { value: null },
+        uVMix: { value: 0 },
+        uVF: { value: 0.65 },
+        uVOn: { value: 0 },
+        uVEdge: { value: new Vector2(0, 0.03) },
+        uVKind: { value: 0 },
+        uMag: { value: null },
+        uHasMag: { value: 0 },
+        uMagL0: { value: 0 },
+        uMagQ: { value: 0.5 },
         uFl: { value: [new Vector4(1, 0, 0, 0), new Vector4(1, 0, 0, 0), new Vector4(1, 0, 0, 0)] },
         uFlS: { value: [new Vector4(0.03, 0, 0, 0), new Vector4(0.03, 0, 0, 0), new Vector4(0.03, 0, 0, 0)] },
         logDepthBufFC: { value: 1 }

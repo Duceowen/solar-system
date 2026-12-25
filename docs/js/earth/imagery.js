@@ -131,7 +131,21 @@
         if (key === this.snowKey) return;
         const bmp = await loadBitmap("data/earth/" + si.file + "?t=" + encodeURIComponent(si.generated_at));
         if (bmp) {
-          earth2.setSnowTexture(this._rg(bmp, bmp.width, bmp.height, (g) => g.drawImage(bmp, 0, 0)));
+          earth2.setSnowTexture(this._rg(bmp, bmp.width, bmp.height, (g) => {
+            // IMS cells are all or nothing, 4 km wide: soften the stair steps.
+            // Its snow line is where half the ground is covered, so the snow
+            // thins toward it over some 60 km instead of stopping dead.
+            const w = bmp.width, h = bmp.height;
+            g.filter = "blur(5px)";
+            g.drawImage(bmp, 0, 0);
+            const wide = g.getImageData(0, 0, w, h).data;
+            g.filter = "blur(1.2px)";
+            g.drawImage(bmp, 0, 0);
+            g.filter = "none";
+            const near = g.getImageData(0, 0, w, h), d = near.data;
+            for (let i = 0; i < d.length; i += 4) d[i] *= 0.35 + 0.65 * smooth(110, 245, wide[i]);
+            g.putImageData(near, 0, 0);
+          }));
           bmp.close && bmp.close();
           this.snowKey = key;
           const old = Date.now() - Date.parse(si.generated_at) > 2 * 864e5;

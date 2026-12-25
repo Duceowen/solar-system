@@ -248,7 +248,7 @@
       views: [{ label: "Cassini colour", mode: 5, map: "textures/planet-jupiter.jpg?v=138", layer: null }]
     },
     // The Galilean moons, from Galileo and Voyager global mosaics on NASA
-    // Trek (USGS Astrogeology), Ganymede's with Juno's 2021 flyby added.
+    // Trek (USGS Astrogeology), Ganymede's with Juno's 2021 flyby added;
     io: {
       key: "io",
       name: "Io",
@@ -257,13 +257,17 @@
       R: 1821.6,
       home: 7e3,
       zoom: [150, 2e6],
-      closeAlt: Infinity,
-      base: { trek: `${TREK}/Io/EQ/Io_GalileoSSI_Voyager_Global_Mosaic_ClrMerge_1km/1.0.0/default/default028mm`, ext: "png", z: 3, label: "Io Trek Galileo SSI + Voyager colour" },
+      // Jupiter's four big moons: the USGS mosaics with their seams, uneven
+      // patches and polar gaps evened out (solar-wallpaper-builds/moon-maps/
+      // jupiter), 1K always and 4K close. Closer still, Trek's tiles add only
+      // their fine detail (layer.fine), so the seams in them stay out.
+      closeAlt: 2200,
+      tex: { hi: "textures/jupiter/io-4k.jpg", near: 1.2e4 },
       views: [
-        { label: "Galileo colour", mode: 0, map: null, layer: { trek: `${TREK}/Io/EQ/Io_GalileoSSI_Voyager_Global_Mosaic_ClrMerge_1km/1.0.0/default/default028mm`, ext: "png", zMax: 4, color: true, gain: false, label: "Io Trek Galileo SSI + Voyager colour 1 km" } },
+        { label: "Galileo colour", mode: 0, map: "textures/jupiter/io-1k.jpg", layer: { trek: `${TREK}/Io/EQ/Io_GalileoSSI_Voyager_Global_Mosaic_ClrMerge_1km/1.0.0/default/default028mm`, ext: "png", zMax: 4, color: true, gain: false, fine: true, label: "Io Trek Galileo SSI + Voyager colour 1 km" } },
         // Io's panel toggle "Show what Juno saw change": the Galileo map with
         // JunoCam's PIA26486 change map laid over it (tools/build_juno_assets.py).
-        { label: "Juno changes", mode: 0, map: "textures/juno/io-juno-changes.jpg", layer: null, panelOnly: true, ownMap: true }
+        { label: "Juno changes", mode: 0, map: "textures/juno/io-juno-changes.jpg", layer: null, panelOnly: true, ownMap: true, noHi: true }
       ]
     },
     europa: {
@@ -274,11 +278,10 @@
       R: 1560.8,
       home: 6e3,
       zoom: [120, 2e6],
-      closeAlt: Infinity,
-      base: { trek: `${TREK}/Europa/EQ/20150218_europa_global_map_20000x10000/1.0.0/default/default028mm`, ext: "png", z: 3, label: "Europa Trek Voyager + Galileo colour" },
+      closeAlt: 1900,
+      tex: { hi: "textures/jupiter/europa-4k.jpg", near: 1e4 },
       views: [
-        { label: "Colour", mode: 0, map: null, layer: { trek: `${TREK}/Europa/EQ/20150218_europa_global_map_20000x10000/1.0.0/default/default028mm`, ext: "png", zMax: 5, color: true, gain: false, label: "Europa Trek Voyager + Galileo colour 270 m" } },
-        { label: "Galileo 500 m", mode: 0, map: null, layer: { trek: `${TREK}/Europa/EQ/Europa_Voyager_GalileoSSI_global_mosaic_500m/1.0.0/default/default028mm`, ext: "png", zMax: 5, label: "Europa Trek Voyager + Galileo SSI 500 m" } }
+        { label: "Galileo + Voyager", mode: 0, map: "textures/jupiter/europa-1k.jpg", layer: { trek: `${TREK}/Europa/EQ/Europa_Voyager_GalileoSSI_global_mosaic_500m/1.0.0/default/default028mm`, ext: "png", zMax: 5, gain: false, fine: true, label: "Europa Trek Voyager + Galileo SSI 500 m" } }
       ]
     },
     ganymede: {
@@ -289,11 +292,11 @@
       R: 2634.1,
       home: 1e4,
       zoom: [150, 2.5e6],
-      closeAlt: Infinity,
-      base: { trek: `${TREK}/Ganymede/EQ/Ganymede_Voyager_GalileoSSI_Global_ClrMosaic_1435m/1.0.0/default/default028mm`, ext: "png", z: 3, label: "Ganymede Trek Voyager + Galileo colour" },
+      closeAlt: 3200,
+      tint: [0.84, 0.84, 0.84],
+      tex: { hi: "textures/jupiter/ganymede-4k.jpg", near: 1.7e4 },
       views: [
-        { label: "Juno + Galileo", mode: 0, map: null, layer: { trek: `${TREK}/Ganymede/EQ/Ganymede_global_equi_000_359m_Juno/1.0.0/default/default028mm`, ext: "png", zMax: 6, label: "Ganymede Trek Voyager + Galileo + JunoCam 359 m" } },
-        { label: "Colour", mode: 0, map: null, layer: { trek: `${TREK}/Ganymede/EQ/Ganymede_Voyager_GalileoSSI_Global_ClrMosaic_1435m/1.0.0/default/default028mm`, ext: "png", zMax: 4, color: true, gain: false, label: "Ganymede Trek Voyager + Galileo colour 1.4 km" } }
+        { label: "Juno + Galileo", mode: 0, map: "textures/jupiter/ganymede-1k.jpg", layer: { trek: `${TREK}/Ganymede/EQ/Ganymede_global_equi_000_359m_Juno/1.0.0/default/default028mm`, ext: "png", zMax: 6, gain: false, fine: true, label: "Ganymede Trek Voyager + Galileo + JunoCam 359 m" } }
       ]
     },
     callisto: {
@@ -304,12 +307,12 @@
       R: 2410.3,
       home: 9e3,
       zoom: [150, 3.5e6],
-      closeAlt: Infinity,
+      closeAlt: 2900,
       // The mosaic is grey; Callisto is a dusky brown-grey.
       tint: [0.86, 0.76, 0.64],
-      base: { trek: `${TREK}/Callisto/EQ/Callisto_Voyager_GalileoSSI_global_mosaic_1km/1.0.0/default/default028mm`, ext: "png", z: 3, label: "Callisto Trek Voyager + Galileo SSI" },
+      tex: { hi: "textures/jupiter/callisto-4k.jpg", near: 1.6e4 },
       views: [
-        { label: "Galileo + Voyager", mode: 0, map: null, layer: { trek: `${TREK}/Callisto/EQ/Callisto_Voyager_GalileoSSI_global_mosaic_1km/1.0.0/default/default028mm`, ext: "png", zMax: 5, label: "Callisto Trek Voyager + Galileo SSI 1 km" } }
+        { label: "Galileo + Voyager", mode: 0, map: "textures/jupiter/callisto-1k.jpg", layer: { trek: `${TREK}/Callisto/EQ/Callisto_Voyager_GalileoSSI_global_mosaic_1km/1.0.0/default/default028mm`, ext: "png", zMax: 5, gain: false, fine: true, label: "Callisto Trek Voyager + Galileo SSI 1 km" } }
       ]
     },
     // Saturn: Hubble's OPAL map of September 2026 in natural colour (the strip
@@ -375,7 +378,7 @@
     // never photographed in its average grey).
     ...marsMoonBodies(loadJsonSync("data/mars_moons.json")),
     // Pluto and Charon, from New Horizons' 2015 flyby: Pluto in enhanced
-    // colour (PIA19956), Charon in grey (PIA19866). The far sides were seen
+    // colour, Charon in grey (USGS mosaics with PIA19956 and PIA19866).
     // only from afar, and the south was in winter darkness.
     pluto: {
       key: "pluto",
@@ -387,8 +390,8 @@
       closeAlt: Infinity,
       // New Horizons' close-up side: Sputnik Planitia (the heart).
       tourView: { lat: 20, lon: 175 },
-      base: { url: "https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia19/pia19956/PIA19956.jpg", shift: 180, fill: 0.55, label: "NASA PIA19956 New Horizons colour map of Pluto" },
-      views: [{ label: "New Horizons colour", mode: 0, map: null, layer: null }]
+      tex: { hi: "textures/pluto/pluto-4k.jpg", near: 8e3 },
+      views: [{ label: "New Horizons colour", mode: 0, map: "textures/pluto/pluto-1k.jpg", layer: null }]
     },
     charon: {
       key: "charon",
@@ -402,8 +405,8 @@
       tint: [0.84, 0.8, 0.76],
       // New Horizons' close-up side, centred on longitude 0.
       tourView: { lat: 15, lon: 0 },
-      base: { url: "https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia19/pia19866/PIA19866.jpg", fill: 0.55, label: "NASA PIA19866 New Horizons map of Charon" },
-      views: [{ label: "New Horizons", mode: 0, map: null, layer: null }]
+      tex: { hi: "textures/pluto/charon-4k.jpg", near: 4e3 },
+      views: [{ label: "New Horizons", mode: 0, map: "textures/pluto/charon-1k.jpg", layer: null }]
     },
     // Dwarf planets and big asteroids, from data/dwarf_planets.json
     // (saturn-src/70-smallbodies.js): Ceres and Vesta with Dawn's maps and
@@ -430,8 +433,8 @@
   // Scaled against the Moon's map (albedo 0.12): Phoebe (0.06) comes out at
   // half the Moon's brightness; the icy moons (0.6-0.9 and more) are all
   // capped at a linear mean of 0.4, as bright as a screen allows without
-  // burning out. Iapetus (0.25 on average) also meets that cap.
-  let SATURN_MOON_GAIN = { mimas: 2.16, enceladus: 2.67, tethys: 1.93, dione: 1.7, rhea: 2.19, iapetus: 1.66, phoebe: 1.26 };
+  // burning out. Iapetus lower: its map has its real dark and bright halves.
+  let SATURN_MOON_GAIN = { mimas: 2.16, enceladus: 2.67, tethys: 1.93, dione: 1.7, rhea: 2.19, iapetus: 1.12, phoebe: 1.26 };
   // The same for Uranus's and Neptune's moons (sys: parent key, Horizons
   // cache, map folder and the name of the sharp map, brightness per moon).
   let SATURN_SYS = { parent: "saturn", eph: null, dir: "textures/saturn", hi: "4k", gain: null, credit: "Cassini" };
@@ -501,14 +504,14 @@
         // From outside, an orange ball of haze. The surface map (Cassini ISS,
         // near-infrared) is its own view, and a faint hint very close up.
         cfg.views = [
-          { label: "Haze (true colour)", mode: 7, map: "textures/saturn/titan-ir-1k.jpg", layer: null },
-          { label: "Infrared surface", mode: 8, map: "textures/saturn/titan-ir-1k.jpg", layer: null }
+          { label: "Haze (true colour)", mode: 7, map: "textures/saturn/titan-ir-1k.jpg?v=148", layer: null },
+          { label: "Infrared surface", mode: 8, map: "textures/saturn/titan-ir-1k.jpg?v=148", layer: null }
         ];
-        cfg.tex = { hi: "textures/saturn/titan-ir-4k.jpg", near: 6 * R };
+        cfg.tex = { hi: "textures/saturn/titan-ir-4k.jpg?v=148", near: 6 * R };
         cfg.haze = { shell: 1.05, color: [1, 0.66, 0.32], gain: 0.55, onlyMode: 7 };
       } else if (tex && !(sys.missing && sys.missing[tex])) {
-        cfg.views = [{ label: sys.credit, mode: 0, map: `${sys.dir}/${tex}-1k.jpg`, layer: null }];
-        cfg.tex = { hi: `${sys.dir}/${tex}-${sys.hi}.jpg`, near: 6 * R };
+        cfg.views = [{ label: sys.credit, mode: 0, map: `${sys.dir}/${tex}-1k.jpg?v=148`, layer: null }];
+        cfg.tex = { hi: `${sys.dir}/${tex}-${sys.hi}.jpg?v=148`, near: 6 * R };
         const g = (sys.gain || SATURN_MOON_GAIN)[key];
         if (g) cfg.tint = Array.isArray(g) ? g : [g, g, g];
       } else {
@@ -565,6 +568,7 @@ uniform sampler2D uDetail;
 uniform vec4 uDetailBox;
 uniform float uDetailOn;
 uniform float uDetailGain;
+uniform vec4 uFine; // x > 0: the layer only adds detail finer than x degrees; y: this map's width, z: the layer's, in pixels
 uniform float uDetailColor; // the close-up layer is in colour (else grey, tinted)
 uniform vec3 uTint; // (Uranus, Neptune: how fast each colour darkens to the edge)
 uniform vec3 uIceCloud;
@@ -787,7 +791,21 @@ void main() {
       vec4 t4 = texture2D(uDetail, duv);
       vec3 t = t4.rgb;
       vec3 det;
-      if (uDetailColor > 0.5 || (uMode > 2.5 && uMode < 3.5)) {
+      if (uFine.x > 0.0) {
+        // Only what the tiles show below uFine.x degrees, as a ratio to
+        // their own blur, on this map's blur of the same size: steps in tone
+        // between a mosaic's photos are left behind. Gaps (black) add nothing.
+        float ld = log2(uFine.x / (uDetailBox.z / uFine.z));
+        float lm = max(log2(uFine.x / (360.0 / uFine.y)), 0.0);
+        vec3 soft = toLin(textureLod(uDetail, duv, max(ld, 0.0)).rgb);
+        vec3 wide = toLin(textureLod(uDetail, duv, max(ld, 0.0) + 2.0).rgb);
+        vec3 k = clamp((toLin(t) + 0.004) / (soft + 0.004), 0.3, 2.5);
+        if (uDetailColor < 0.5) k = vec3(k.g);
+        vec3 low = toLin(textureLod(uColor, vUv, lm).rgb) * uTint;
+        // Not where the tiles are no sharper than the map itself.
+        float ok = smoothstep(lm, lm + 0.7, ld) * smoothstep(0.35, 0.65, (soft.g + 0.001) / (wide.g + 0.001)) * smoothstep(0.004, 0.012, soft.g);
+        det = mix(albedo, low * k, ok);
+      } else if (uDetailColor > 0.5 || (uMode > 2.5 && uMode < 3.5)) {
         det = toLin(t) * uDetailGain;
       } else if (uMode > 1.5 && uMode < 2.5) {
         // Radar brightness in the Magellan team's amber palette.
@@ -1008,6 +1026,7 @@ void main() {
           uDetailOn: { value: 0 },
           uDetailGain: { value: 1 },
           uDetailColor: { value: 0 },
+        uFine: { value: new Vector4(0, 4096, 1024, 0) },
           uTint: { value: new Vector3(...cfg.ice && cfg.ice.look ? cfg.ice.look.limbK : cfg.tint || [1, 1, 1]) },
           uIceCloud: { value: new Vector3(...cfg.ice && cfg.ice.look ? cfg.ice.look.cloud : [0, 0, 0]) },
           uMapShift: { value: 0 },
@@ -1465,6 +1484,13 @@ void main() {
       const u = this.mat.uniforms;
       const sunPos = sky2.sunDir.clone().multiplyScalar(sky2.sunDistKm);
       u.uSun.value.copy(sunPos).sub(this.pos).normalize();
+      const fine = this.layer && this.layer.fine && u.uDetail.value && u.uColor.value;
+      u.uFine.value.x = fine ? 0.36 : 0;
+      if (fine) {
+        const im = u.uColor.value.image, dm = u.uDetail.value.image;
+        u.uFine.value.y = (u.uColor.value.userData.size || [im && im.width])[0] || 1024;
+        if (dm && dm.width) u.uFine.value.z = dm.width;
+      }
       u.uSunAng.value = SUN_R / Math.max(1, sunPos.distanceTo(this.pos));
       // The pass before the camera moves: where it is is all that is needed.
       if (!rig2) return;

@@ -16,6 +16,9 @@ html, body {
 .sub { font-size: 12px; opacity: 0.8; }
 .clock .sub { font-size: 14px; }
 .clock .sub + .time { margin-top: 6px; }
+/* UTC and local together: the second one smaller, so the panel stays short. */
+.clock .time ~ .time { font-size: 26px; }
+.clock .time ~ .time span { font-size: 14px; }
 #evbody:not(:empty) { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(190,205,230,.18); }
 .sub { margin-top: 2px; }
 .warn { letter-spacing: 0.02em; }
@@ -132,6 +135,7 @@ html, body {
 }
 .events { width: 330px; }
 #craftinfo { position: absolute; left: 24px; bottom: 70px; max-height: 70vh; box-sizing: content-box; width: 330px; }
+#craftinfo.has-pics { width: min(440px, 40vw); }
 #craftinfo[hidden], #craftinfo p[hidden], .events[hidden] { display: none; }
 #craftinfo p { margin: 0 0 6px; }
 #solar h3, #craftinfo > h3, .events h2 {
@@ -344,16 +348,17 @@ html, body {
 .webb-gallery .wg-license { margin: 2px 0 0; font-size: 10.5px; opacity: 0.75; }
 /* Webb's: one photo at a time, and the large view over the main screen. */
 .webb-pics [hidden] { display: none; }
-.webb-pics figure { display: block; }
+.webb-pics figure { display: block; position: relative; }
 .webb-pics .wg-open { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; pointer-events: auto; }
 .webb-pics img { display: block; width: 100%; height: 200px; }
+.webb-pics .wg-big { position: absolute; top: 8px; right: 8px; font-size: 16px; }
 .webb-pics figcaption { margin-top: 5px; }
 .wg-nav { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .wg-nav .wg-lic { margin-left: auto; font-size: 10.5px; opacity: 0.75; }
 .wg-step { flex: none; width: 32px; height: 28px; padding: 0; border: 1px solid rgba(232,236,242,.35); border-radius: 8px; background: rgba(16,22,34,.8); color: rgb(232,236,242); font: 18px/24px "Segoe UI", system-ui, sans-serif; cursor: pointer; pointer-events: auto; }
 .wg-step:hover, .wg-step:focus-visible { background: rgba(60,80,120,.9); }
 .webb-view { position: absolute; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; box-sizing: border-box; background: rgba(2,4,8,.94); color: rgb(232,228,220); cursor: zoom-out; pointer-events: auto; }
-.webb-view img { flex: 0 1 auto; min-height: 0; max-width: 100%; object-fit: contain; border-radius: 4px; }
+.webb-view img { flex: 1 1 0; min-height: 0; width: 100%; object-fit: contain; border-radius: 4px; }
 .webb-view .wv-bar { flex: none; display: flex; align-items: center; gap: 10px; max-width: 900px; font-size: 13px; }
 .webb-view figcaption { margin-left: 8px; font-size: 12px; line-height: 1.4; }
 .webb-view figcaption b { display: block; font-size: 15px; font-weight: 600; }

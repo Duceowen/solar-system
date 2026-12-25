@@ -35,7 +35,7 @@
       set: (v) => { state.constellationLang = v | 0; I18N.select(v); } },
     { key: "starlabels", type: "bool", def: false, group: "Display", label: "Star labels", state: "showStarLabels" },
     { key: "milkyway", type: "bool", def: true, group: "Display", label: "Milky Way", state: "showMilkyWay" },
-    { key: "clockstyle", type: "combo", def: 0, group: "Display", label: "Clock",
+    { key: "clockstyle", type: "combo", def: 3, group: "Display", label: "Clock",
       set: (v) => { v |= 0; state.clockMode = [0, 1, 1, 2, 2][v] ?? 0; state.hour12 = v === 2 || v === 4; },
       old: { clockmode: (o) => { const m = o.clockmode | 0, h = !!o.hour12; return m === 0 ? 0 : m === 1 ? (h ? 2 : 1) : h ? 4 : 3; }, hour12: null } },
     { key: "showevents", type: "bool", def: true, group: "Display", label: "Events panel", state: "showEvents" },

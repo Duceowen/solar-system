@@ -89,7 +89,7 @@ void main() {
     vec2 slope = vec2(texture2D(uCloudMap, uv + de).r - texture2D(uCloudMap, uv - de).r,
                       texture2D(uCloudMap, uv + dn).r - texture2D(uCloudMap, uv - dn).r) * 12.0 / (2.0 * e);
     vec3 Nc = normalize(Ng - (T * slope.x + B * slope.y) * 1.6);
-    lit = clamp(lit + (dot(Nc, L) - mu) * 0.75, 0.0, 1.15);
+    lit = clamp(lit + (dot(Nc, L) - mu) * 1.15, 0.04, 1.25);
     vec2 sunEN = vec2(dot(L, T), dot(L, B));
     float across = max(length(sunEN), 1e-3);
     float rise = max(mu, 0.02) / across;
@@ -99,7 +99,7 @@ void main() {
       float top = texture2D(uCloudMap, uv + kmToUv(sunEN / across * km)).r;
       block = max(block, smoothstep(0.0, 4.0, (top - op) * 12.0 - km * rise));
     }
-    lit *= 1.0 - 0.5 * block;
+    lit *= 1.0 - 0.62 * block;
   }
   // Thin cloud is greyer and lets the ground through; thick cloud is white.
   vec3 body = mix(vec3(0.62, 0.66, 0.72), vec3(0.93, 0.94, 0.95), dens);
@@ -107,8 +107,8 @@ void main() {
   // In the Moon's shadow the cloud tops lose their sunlight too.
   sun *= mix(1.0, moonEclipse(vWorld, L), day);
   float moon = uMoonBright * max(dot(Ng, normalize(uMoonDir)), 0.0);
-  vec3 nightC = vec3(0.028, 0.038, 0.066) + vec3(0.030, 0.040, 0.062) * moon;
-  vec3 col = earthTone(sun + nightC * (1.0 - day));
+  vec3 nightC = vec3(0.012, 0.017, 0.030) + vec3(0.022, 0.032, 0.054) * moon;
+  vec3 col = earthTone(sun * EXPOSURE + nightC * (1.0 - day));
   if (uPrecipOn > 0.5) {
     float s = sin(vLat);
     float yN = 0.5 - log((1.0 + s) / max(1e-3, 1.0 - s)) / (12.5663706);
@@ -641,54 +641,195 @@ void main() {
   };
 
   // src/layers/aurora.js
+  // The aurora as light in the air from 95 to 320 km up, added up along each
+  // line of sight, so curtains stand up at the edge of the globe and thin out
+  // seen from above. Where, and how strong: NOAA's OVATION map, eased from one
+  // update to the next. How restless: the Kp index right now. The fold pattern
+  // inside the oval is a model: nobody maps single curtains worldwide.
+  let VERT_AURORA = (
+    /* glsl */
+    `
+attribute vec2 latlon;
+varying vec3 vP;
+varying vec3 vCam;
+${DEFORM}
+${LOG_VERT}
+void main() {
+  vP = earthSurface(latlon.x, latlon.y);
+  vCam = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(vP, 1.0);
+  logVert();
+}
+`
+  );
   let FRAG2 = (
     /* glsl */
     `
 precision highp float;
 uniform sampler2D uAurora;
+uniform sampler2D uAuroraOld;
+uniform float uMix;
 uniform float uIntensity;
 uniform float uTime;
+uniform float uAct;
 uniform vec3 uSunDir;
-varying vec2 vUv;
-varying vec3 vNormal;
-varying vec3 vWorld;
-varying float vLat;
-varying float vLon;
+varying vec3 vP;
+varying vec3 vCam;
 ${LOG_FRAG}
+const float RG = 6378.137;
+const float LO = RG + 95.0;
+const float HI = RG + 320.0;
+// The north geomagnetic pole (IGRF-14, 2025: 80.8 N, 72.8 W): curtains line up
+// with the magnetic field, not with the map.
+const vec3 MAG = vec3(0.0473, 0.9871, 0.1527);
+uniform highp sampler3D uNoise;
+// Gradient noise, about -0.6 to 0.6, looked up from a small ready-made block
+// (auroraNoise) that repeats every 16 cells: working it out here was slow.
+float gnoise(vec3 x) {
+  return (texture(uNoise, x / 16.0).r - 0.5) * 1.6;
+}
+float ovation(vec3 n) {
+  vec2 uv = vec2(atan(-n.z, n.x) / 6.2831853 + 0.5, asin(clamp(n.y, -1.0, 1.0)) / 3.14159265 + 0.5);
+  return mix(texture2D(uAuroraOld, uv).r, texture2D(uAurora, uv).r, uMix);
+}
+// Light given off at direction n, height h (km); stepKm: how coarse the walk is.
+vec3 glow(vec3 n, float h, float stepKm) {
+  if (abs(n.y) < 0.5) return vec3(0.0);
+  float raw = ovation(n);
+  if (raw < 0.03) return vec3(0.0);
+  float night = 1.0 - smoothstep(-0.12, -0.02, dot(n, normalize(uSunDir)));
+  if (night <= 0.0) return vec3(0.0);
+  float a = pow(clamp((raw - 0.03) / 0.6, 0.0, 1.0), 1.15);
+  float ml = asin(clamp(dot(n, MAG), -1.0, 1.0));
+  vec3 e = normalize(n - MAG * dot(n, MAG));
+  // Large slow bends, then tighter folds; both livelier in a storm.
+  float t = uTime * 0.013;
+  // Folded through the place itself, not just along the arc, so arcs part,
+  // join and curl instead of running side by side like contour lines.
+  vec3 w = n * 11.0 + vec3(0.0, t, 0.0);
+  float bend = gnoise(e * 3.1 + vec3(0.0, t, 0.0)) * 1.6 + (0.5 + 1.1 * uAct) * gnoise(w) + (0.12 + 0.35 * uAct) * gnoise(n * 34.0 + vec3(t * 2.0, 0.0, 3.0));
+  float lane = degrees(abs(ml)) * 0.30 + bend * 1.5;
+  float r1 = 1.0 - min(1.0, 2.6 * abs(gnoise(vec3(lane, e.xz * 2.7 + t * 0.6))));
+  float r2 = 1.0 - min(1.0, 2.6 * abs(gnoise(vec3(lane * 1.9 + 5.3, e.zx * 6.1 - t))));
+  float soft = smoothstep(12.0, 120.0, stepKm);
+  float sheets = pow(r1, mix(9.0, 3.0, soft)) + 0.55 * pow(r2, mix(8.0, 3.0, soft));
+  // Bright and dark stretches along an arc, that come and go.
+  float along = smoothstep(-0.28, 0.32, gnoise(n * 8.0 + vec3(11.0, t * 2.2, 0.0)));
+  // Fine rays along the field: some reach higher than others.
+  float rays = 0.5 + 0.8 * gnoise(n * 120.0 + vec3(t * 9.0, bend * 2.0, 0.0));
+  float amt = a * (0.13 + sheets * mix(0.12, 1.25, along) * mix(0.7 + 0.6 * rays, 1.0, soft));
+  // Oxygen's green, sharp below and fading upward; its red high up, mostly in
+  // storms; nitrogen's violet fringe under the strongest curtains.
+  float top = mix(26.0, 62.0, rays * along);
+  float g = smoothstep(97.0, 112.0, h) * exp(-max(h - 112.0, 0.0) / top);
+  float r = smoothstep(170.0, 235.0, h) * (0.05 + 0.40 * smoothstep(0.30, 0.85, raw));
+  float v = smoothstep(94.0, 99.0, h) * (1.0 - smoothstep(104.0, 116.0, h)) * smoothstep(0.35, 0.8, raw);
+  return amt * night * (vec3(0.10, 1.0, 0.42) * g + vec3(1.0, 0.10, 0.20) * r + vec3(0.62, 0.22, 1.0) * v * 0.9);
+}
 void main() {
-  // OVATION gives the chance (0-100%) of visible aurora. Quiet nights still
-  // carry 10-30% along the whole oval, which is a faint glow from orbit, not a
-  // bright ring, so brightness grows with the value instead of saturating at 28%.
-  float raw = texture2D(uAurora, vUv).r;
-  float a = pow(clamp((raw - 0.04) / 0.66, 0.0, 1.0), 1.25);
-  float mu = dot(normalize(vNormal), normalize(uSunDir));
-  // Only visible against a dark sky: gone well before the ground terminator.
-  float night = 1.0 - smoothstep(-0.12, -0.02, mu);
-  // Thin east-west arcs drifting slowly, rather than an even band.
-  float wob = sin(vLon * 5.0 + uTime * 0.05) * 2.5 + sin(vLon * 13.0 - uTime * 0.03) * 1.2;
-  float arcs = 0.68 + 0.32 * sin(vLat * 95.0 + wob) * (0.6 + 0.4 * sin(vLon * 3.0 + vLat * 20.0));
-  float shimmer = 0.85 + 0.15 * sin(vLon * 40.0 - uTime * 0.35) * sin(vLat * 90.0 + uTime * 0.2);
-  // Green oxygen line, with the high red only in strong storms.
-  vec3 col = mix(vec3(0.20, 1.0, 0.45), vec3(1.0, 0.25, 0.35), smoothstep(0.55, 0.95, raw) * 0.6);
-  float alpha = a * arcs * shimmer * night * uIntensity;
-  if (alpha < 0.008) discard;
-  gl_FragColor = vec4(col, alpha);
+  vec3 k = vec3(1.0, 1.00336409, 1.0);
+  vec3 q = vP * k;
+  vec3 d = normalize(q - vCam * k);
+  vec3 m = q - d * dot(q, d);
+  float rm = length(m);
+  if (rm >= HI) discard;
+  // Near side, and the far side too where the ground is not in the way.
+  float o = sqrt((HI - rm) * (HI + rm));
+  float i0 = rm < LO ? sqrt((LO - rm) * (LO + rm)) : 0.0;
+  float len = o - i0;
+  bool past = rm > RG;
+  float camT = dot(vCam * k - m, d);
+  float total = past ? 2.0 * len : len;
+  float dt = total / float(STEPS);
+  // Nothing in this direction? A few looks at the map settle it cheaply.
+  float any = 0.0;
+  for (int j = 0; j < 5; j++) {
+    float s = (float(j) + 0.5) / 5.0 * total;
+    float t = s < len ? -o + s : i0 + s - len;
+    any = max(any, ovation(normalize(m + d * t)));
+  }
+  if (any < 0.02) discard;
+  float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  vec3 sum = vec3(0.0);
+  for (int j = 0; j < STEPS; j++) {
+    float s = (float(j) + jit) * dt;
+    float t = s < len ? -o + s : i0 + s - len;
+    if (t < camT) continue;
+    vec3 p = m + d * t;
+    float r = length(p);
+    sum += glow(p / r, r - RG, dt * sqrt(max(0.0, 1.0 - pow(dot(p / r, d), 2.0)))) * dt;
+  }
+  // Long sight lines at the edge brighten the light, but only so far.
+  vec3 c = sum / 46.0 * uIntensity;
+  // Rolled off by its strongest colour, so bright folds stay green or red.
+  float peak = max(c.r, max(c.g, c.b));
+  c *= (1.0 - exp(-peak * 1.15)) / max(peak, 1e-4);
+  if (max(c.r, max(c.g, c.b)) < 0.004) discard;
+  gl_FragColor = vec4(c, 1.0);
   logFrag();
 }
 `
   );
+  // 96 x 96 x 96, one byte each (under 1 MB), made once.
+  let auroraNoiseTex = null;
+  let auroraNoise = function auroraNoise() {
+    if (auroraNoiseTex) return auroraNoiseTex;
+    const C = 16, K = 6, N = C * K, grad = new Float32Array(C * C * C * 3);
+    // A fixed shuffle, so every display draws the same folds.
+    let seed = 20261225;
+    for (let i = 0; i < grad.length; i++) {
+      seed = Math.imul(seed ^ seed >>> 15, 2246822519) + 1013904223 | 0;
+      grad[i] = ((seed ^ seed >>> 13) >>> 0) / 4294967296 * 2 - 1;
+    }
+    const out = new Uint8Array(N * N * N), fr = [], fu = [];
+    for (let i = 0; i < K; i++) {
+      const f = i / K;
+      fr.push(f);
+      fu.push(f * f * f * (f * (f * 6 - 15) + 10));
+    }
+    let o = 0;
+    for (let z = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const cx = x / K | 0, cy = y / K | 0, cz = z / K | 0, ax = x % K, ay = y % K, az = z % K;
+      let v = 0;
+      for (let k = 0; k < 8; k++) {
+        const dx = k & 1, dy = k >> 1 & 1, dz = k >> 2;
+        const g = (((cz + dz) % C * C + (cy + dy) % C) * C + (cx + dx) % C) * 3;
+        v += (dx ? fu[ax] : 1 - fu[ax]) * (dy ? fu[ay] : 1 - fu[ay]) * (dz ? fu[az] : 1 - fu[az]) * (grad[g] * (fr[ax] - dx) + grad[g + 1] * (fr[ay] - dy) + grad[g + 2] * (fr[az] - dz));
+      }
+      out[o++] = Math.max(0, Math.min(255, (v / 1.6 + 0.5) * 255 + 0.5));
+    }
+    const t = new Data3DTexture(out, N, N, N);
+    t.format = RedFormat;
+    t.type = UnsignedByteType;
+    t.minFilter = t.magFilter = LinearFilter;
+    t.wrapS = t.wrapT = t.wrapR = RepeatWrapping;
+    t.unpackAlignment = 1;
+    t.colorSpace = NoColorSpace;
+    t.needsUpdate = true;
+    auroraNoiseTex = t;
+    return t;
+  };
   let Aurora = class {
     constructor(earth2) {
       this.earth = earth2;
-      this.tex = new DataTexture(new Uint8Array(360 * 181 * 4), 360, 181);
-      this.tex.colorSpace = NoColorSpace;
-      this.tex.magFilter = LinearFilter;
-      this.tex.minFilter = LinearFilter;
-      this.tex.wrapS = RepeatWrapping;
-      this.tex.flipY = true;
-      this.tex.needsUpdate = true;
+      // The newest map, and the one before it to ease over from.
+      this.tex = this._map();
+      this.old = this._map();
+      this.mix = 1;
+      this.mixAt = 0;
+      this.act = 0.2;
       this._geo = null;
       this.t0 = performance.now();
+    }
+    _map() {
+      const tex = new DataTexture(new Uint8Array(360 * 181 * 4), 360, 181);
+      tex.colorSpace = NoColorSpace;
+      tex.magFilter = LinearFilter;
+      tex.minFilter = LinearFilter;
+      tex.wrapS = RepeatWrapping;
+      tex.flipY = true;
+      tex.needsUpdate = true;
+      return tex;
     }
     _ensure() {
       if (this.mesh && this._geo === this.earth.currentGeo) return;
@@ -696,20 +837,25 @@ void main() {
       if (this.mesh) this.earth.group.remove(this.mesh);
       const seg = [[64, 32], [96, 48], [128, 64], [160, 80]][this.earth.quality] || [96, 48];
       this.mat = new ShaderMaterial({
+        defines: { STEPS: [10, 14, 18, 26][this.earth.quality] || 16 },
         uniforms: {
           uAurora: { value: this.tex },
+          uAuroraOld: { value: this.old },
+          uMix: { value: 1 },
+          uNoise: { value: auroraNoise() },
+          uAct: { value: 0.2 },
           uIntensity: { value: 0.85 },
           uTime: { value: 0 },
           uShell: { value: 0 },
           logDepthBufFC: { value: 1 }
         },
-        vertexShader: VERT,
+        vertexShader: VERT_AURORA,
         fragmentShader: FRAG2,
         transparent: true,
         depthWrite: false,
         blending: AdditiveBlending
       });
-      bindDeform(this.mat, 110);
+      bindDeform(this.mat, 325);
       this.mat.uniforms.uSunDir = deform.uSunDir;
       this.mesh = new Mesh(makeSphere(seg[0], seg[1]), this.mat);
       this.mesh.frustumCulled = false;
@@ -727,6 +873,13 @@ void main() {
         const res = await fetch("https://services.swpc.noaa.gov/json/ovation_aurora_latest.json");
         if (!res.ok) throw new Error("OVATION " + res.status);
         const json = await res.json();
+        const first = !this.mapTime;
+        const time = json["Forecast Time"] || json["Observation Time"];
+        if (time && time === this.mapTime) return;
+        this.mapTime = time;
+        const spare = this.old;
+        this.old = this.tex;
+        this.tex = spare;
         const data = this.tex.image.data;
         data.fill(0);
         let max = 0;
@@ -747,6 +900,7 @@ void main() {
           data[i + 3] = 255;
         }
         this.tex.needsUpdate = true;
+        this.mixAt = first ? 0 : performance.now();
         sources.aurora = {
           label: "OVATION Prime",
           detail: `Forecast ${json["Forecast Time"] || ""}. Peak grid value ${Math.round(max)}.`,
@@ -787,7 +941,19 @@ void main() {
       this._ensure();
       this.mesh.visible = settings.showAurora;
       this.mat.uniforms.uIntensity.value = settings.auroraIntensity;
-      this.mat.uniforms.uTime.value = (performance.now() - this.t0) / 1e3;
+      const now = performance.now(), u = this.mat.uniforms;
+      // A new map eases in over a minute, and so does a change of Kp.
+      u.uAurora.value = this.tex;
+      u.uAuroraOld.value = this.old;
+      u.uMix.value = this.mixAt ? Math.min(1, (now - this.mixAt) / 6e4) : 1;
+      const kp = sources.kp && Number.isFinite(sources.kp.value) ? sources.kp.value : 1.5;
+      const dt = Math.min(1, (now - (this._last || now)) / 1e3);
+      this._last = now;
+      this.act += (Math.min(1, kp / 7) - this.act) * Math.min(1, dt / 20);
+      u.uAct.value = this.act;
+      // The pattern's own clock, so a change of pace never makes it jump.
+      this.clock = (this.clock === void 0 ? Date.now() / 1e3 % 7200 : this.clock) + dt * (0.4 + 1.4 * this.act);
+      u.uTime.value = this.clock;
     }
   };
 

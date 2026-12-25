@@ -524,6 +524,52 @@ let webbButton = function webbButton(cls, text, title, fn) {
   });
   return b;
 };
+// The full photo behind a panel's 1280-pixel one: the biggest of ESA's sizes
+// that is not huge (12 MB), asked for once per photo. it.web: the link a
+// click opens, the original itself, or its page when that is very big.
+let PHOTO_MAX = 12e6;
+// Wallpaper Engine lets no wallpaper open web pages: there a click shows the
+// large view instead.
+let PHOTO_WEB = typeof window.wallpaperRegisterAudioListener !== "function";
+let photoFull = function photoFull(G, it) {
+  if (it.fullP) return it.fullP;
+  const m = /\/images\/([A-Za-z0-9-]+)\/?$/.exec(it.link || "");
+  if (!m) return it.fullP = Promise.resolve(null);
+  const at = (size) => `https://cdn.${G.site}/archives/images/${size}/${m[1]}.jpg`;
+  return it.fullP = (async () => {
+    let best = null;
+    for (const size of ["large", "publicationjpg"]) {
+      const r = await fetch(at(size), { method: "HEAD" }).catch(() => null);
+      const n = r && r.ok ? +r.headers.get("content-length") : 0;
+      if (!(n > 0)) continue;
+      if (size === "large" && n < 4e7) it.web = at(size);
+      if (n <= PHOTO_MAX) {
+        best = at(size);
+        break;
+      }
+    }
+    it.full = best;
+    return best;
+  })();
+};
+// The full photo, put in place of the small one once it is all there.
+let photoSharpen = async function photoSharpen(G, img, it) {
+  const url = await photoFull(G, it);
+  if (!url || !G.view || G.view._img !== img) return;
+  const big = new Image();
+  big.src = url;
+  try {
+    await big.decode();
+  } catch (err) {
+    return;
+  }
+  if (G.view && G.view._img === img && G.items && G.items[G.i] === it) img.src = url;
+};
+let photoClick = function photoClick(G) {
+  const it = G.items && G.items[G.i];
+  if (it && PHOTO_WEB && (it.web || it.link)) window.open(it.web || it.link, "_blank", "noopener");
+  else webbViewOpen(G);
+};
 let webbStep = function webbStep(G, d) {
   const n = G.items ? G.items.length : 0;
   if (!n) return;
@@ -543,7 +589,10 @@ let webbCaption = function webbCaption() {
   return cap;
 };
 let webbFill = function webbFill(img, cap, it) {
-  if (img.getAttribute("src") !== it.src) img.src = it.src;
+  if (img._it !== it) {
+    img._it = it;
+    img.src = it.src;
+  }
   img.alt = it.title;
   const set = (e, s) => {
     if (e._s !== s) e.textContent = e._s = s;
@@ -596,7 +645,8 @@ let webbGalleryNode = function webbGalleryNode(key) {
     box.className = "webb-gallery webb-pics";
     box.appendChild(document.createElement("h3")).textContent = G.head;
     box._fig = box.appendChild(document.createElement("figure"));
-    const big = webbButton("wg-open", "", "Show larger", () => webbViewOpen(G));
+    const big = webbButton("wg-open", "", PHOTO_WEB ? "Open the full-size photo" : "Show larger", () => photoClick(G));
+    if (PHOTO_WEB) box._fig.appendChild(webbButton("wg-step wg-big", "\u2922", "Show larger", () => webbViewOpen(G)));
     box._img = big.appendChild(document.createElement("img"));
     box._img.decoding = "async";
     box._cap = webbCaption();
@@ -629,10 +679,15 @@ let webbGalleryShow = function webbGalleryShow(G) {
   if (!it) return;
   const count = `${G.i + 1} / ${G.items.length}`;
   webbFill(box._img, box._cap, it);
+  if (PHOTO_WEB) photoFull(G, it);
   if (box._n.textContent !== count) box._n.textContent = count;
   box._sky.hidden = !it.pos;
   if (G.view) {
     webbFill(G.view._img, G.view._cap, it);
+    if (G.view._sharp !== it) {
+      G.view._sharp = it;
+      photoSharpen(G, G.view._img, it);
+    }
     G.view._n.textContent = count;
   }
   webbGalleryFit(G);
@@ -652,7 +707,7 @@ let webbGalleryFit = function webbGalleryFit(G) {
   const tight = room < 110;
   if (tight) room += box._about || 0;
   if (about && about.hidden !== tight) about.hidden = tight;
-  const h = Math.round(clamp2(room, 60, 230)) + "px";
+  const h = Math.round(clamp2(room, 60, 340)) + "px";
   if (img.style.height !== h) img.style.height = h;
 };
 // One photo over the main screen; a click anywhere, or Esc, closes it.
@@ -671,6 +726,17 @@ let webbViewOpen = function webbViewOpen(G) {
   const v = G.view = document.createElement("div");
   v.className = "webb-view";
   v._img = v.appendChild(document.createElement("img"));
+  if (PHOTO_WEB) {
+    v._img.style.cursor = "pointer";
+    v._img.title = "Open the full-size photo";
+    v._img.addEventListener("click", (ev) => {
+      // (The empty strips beside the photo close the view, as elsewhere.)
+      const im = v._img, k = Math.min(im.offsetWidth / im.naturalWidth, im.offsetHeight / im.naturalHeight);
+      if (Math.abs(ev.offsetX - im.offsetWidth / 2) > im.naturalWidth * k / 2) return;
+      ev.stopPropagation();
+      photoClick(G);
+    });
+  }
   const bar = v.appendChild(document.createElement("div"));
   bar.className = "wv-bar";
   v._cap = webbCaption();

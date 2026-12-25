@@ -607,6 +607,7 @@ let Spacecraft = {
       }
       if (key !== this._shownKey) {
         this._shownKey = key;
+        el.classList.remove("has-pics");
         el.replaceChildren();
         el._h = el.appendChild(document.createElement("h3"));
         el._h.title = "Drag to move, double-click to put back";
@@ -631,6 +632,7 @@ let Spacecraft = {
       el._stale = el.appendChild(document.createElement("p"));
       el._stale.className = "sc-old";
       el._ex = el.appendChild(document.createElement("div"));
+      el.classList.toggle("has-pics", typeof GALLERIES !== "undefined" && !!GALLERIES[craftKind(c)]);
       el._h.textContent = c.cfg.name;
       el._info.textContent = c.cfg.info || "";
     }
@@ -672,14 +674,17 @@ let Spacecraft = {
     const cam = m.camera;
     const rect = m.hit.getBoundingClientRect();
     const x = ev.clientX - rect.left, y = ev.clientY - rect.top;
-    let best = null, bd = 16;
+    // A telescope with photos is easier to hit, and so is its name.
+    let best = null, bd = 1;
     const v = new Vector3();
     this.list.forEach((c, i) => {
       if (!c.visible) return;
       v.copy(this._labelPos[i]).project(cam);
       if (v.z > 1) return;
       const sx = (v.x * 0.5 + 0.5) * rect.width, sy = (-v.y * 0.5 + 0.5) * rect.height;
-      const d = Math.hypot(sx - x, sy - y);
+      const pics = typeof GALLERIES !== "undefined" && !!GALLERIES[craftKind(c)];
+      const right = x > sx && x < sx + 24 + c.cfg.name.length * 7 && Math.abs(sy - y) < (pics ? 20 : 11);
+      const d = right ? Math.min(0.9, (x - sx) / 200) : Math.hypot(sx - x, sy - y) / (pics ? 40 : 18);
       if (d < bd) {
         bd = d;
         best = c.key;

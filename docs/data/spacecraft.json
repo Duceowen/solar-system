@@ -139,7 +139,7 @@
       "info": "The Hubble Space Telescope (NASA and ESA), launched in 1990. It circles the Earth a little over 500 km up, once every 95 minutes.",
       "status": "",
       "model": "hubble",
-      "tour": { "safeRadius_km": 0.02, "viewDistance_km": 30, "viewDir": { "from": "parentOut", "elev": 10 } },
+      "tour": { "safeRadius_km": 0.02, "viewDistance_km": 30, "viewDir": { "from": "parentOut", "elev": 10 }, "openPanel": true },
       "show": { "marker": { "near": "earth", "km": 100000 }, "path": null },
       "focus": 47
     },

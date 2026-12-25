@@ -38,7 +38,7 @@
       const mode = state.clockMode;
       let html = "";
       if (mode === 0 || mode === 2) {
-        html += `<div class="time">${utc.time} <span>UTC</span></div><div class="sub">${utc.date}</div>`;
+        html += `<div class="time">${utc.time} <span>UTC</span></div>${mode === 0 ? `<div class="sub">${utc.date}</div>` : ""}`;
       }
       if (mode === 1 || mode === 2) {
         html += `<div class="time">${local.time} <span>local</span></div><div class="sub">${local.date}</div>`;

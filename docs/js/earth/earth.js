@@ -49,6 +49,8 @@
   let EARTH_TONE = (
     /* glsl */
     `
+// Sunlit ground and cloud are exposed as a camera would, a little up.
+const float EXPOSURE = 1.35;
 vec3 earthTone(vec3 c) {
   vec3 x = max(c - 0.6, vec3(0.0));
   return pow(max(min(c, vec3(0.6)) + 0.4 * (1.0 - exp(-x / 0.4)), vec3(0.0)), vec3(1.0 / 2.2));
@@ -105,6 +107,7 @@ uniform float uDetailNight;
 uniform float uSharpen;
 uniform sampler2D uSnow;
 uniform float uSnowOn;
+uniform sampler2D uRelief;
 uniform vec3 uSunDir;
 uniform vec3 uMoonDir;
 uniform float uMoonAmp;
@@ -142,11 +145,14 @@ void main() {
   vec3 T = tl > 1e-4 ? Tr / tl : vec3(0.0, 0.0, -1.0);
   vec3 B = cross(Ng, T);
   float water = texture2D(uSpec, vUv).r;
+  // earth-relief.jpg. x, on land: how much of a snow cover shows (little under
+  // dark forest); on water: how shallow the sea looks. y: ridge or valley.
+  vec2 relief = texture2D(uRelief, vUv).rg;
   if (uBump > 0.5) {
     vec2 nXY = texture2D(uNormal, vUv).xy * 2.0 - 1.0;
     vec3 mapN = vec3(nXY, sqrt(max(0.0, 1.0 - dot(nXY, nXY))));
     // Grazing sun picks up the ridges; overhead sun stays gentle.
-    mapN.xy *= mix(0.9, 0.42, smoothstep(0.02, 0.5, max(muGeo, 0.0)));
+    mapN.xy *= mix(1.7, 1.15, smoothstep(0.02, 0.5, max(muGeo, 0.0)));
     // The map's relief carries on over the sea floor; the sea itself is flat.
     mapN.xy *= 1.0 - water;
     N = normalize(mat3(T, B, Ng) * normalize(mapN));
@@ -165,7 +171,7 @@ void main() {
   // Twilight: the ground beyond the terminator is lit faintly by the sky,
   // warm at first and fading to blue-grey by about 6 degrees below.
   float twil = smoothstep(-0.105, 0.0, muGeo) * (1.0 - smoothstep(0.0, 0.08, muGeo));
-  vec3 twCol = mix(vec3(0.020, 0.024, 0.045), vec3(0.085, 0.048, 0.026), smoothstep(-0.05, 0.0, muGeo));
+  vec3 twCol = mix(vec3(0.014, 0.022, 0.050), vec3(0.050, 0.037, 0.043), smoothstep(-0.05, 0.0, muGeo));
   // Clouds' shadows: look from the ground toward the Sun, at the height of
   // low cloud and (thick, cold tops only) of high cloud.
   float shadow = 0.0;
@@ -182,6 +188,10 @@ void main() {
   // A solar eclipse: the Moon's shadow dims the sunlight and the sky with it.
   float ecl = moonEclipse(vWorld, L);
   lightCol *= ecl;
+  // Valleys see less of the sky and lie in their own ridges' shade; ridges
+  // catch the light. Without it broad mountain ranges looked painted on.
+  float ridge = (relief.y - 0.5) * 2.0 * (1.0 - water);
+  lightCol *= 1.0 + ridge * (ridge > 0.0 ? 0.30 : 0.50) * uBump;
   vec3 dayRaw = texture2D(uDay, vUv).rgb;
   if (uSharpen > 0.001) dayRaw = sharpened(uDay, vUv, dayRaw);
   vec3 dayC = toLinear(dayRaw);
@@ -199,6 +209,11 @@ void main() {
       else dayC = mix(dayC, toLinear(det), edge);
     }
   }
+  // The month maps hold one flat navy for all open sea. Clear deep water is a
+  // strong blue; over shelves and banks the sea floor shows through, greener.
+  vec3 seaC = mix(vec3(0.0025, 0.0110, 0.050), vec3(0.008, 0.050, 0.100), relief.x * relief.x);
+  // (Coasts, reefs and river mouths are real detail in the map: kept.)
+  dayC = mix(dayC, max(dayC, seaC), water);
   // Today's snow (IMS, R) and sea ice (IMS north, Sea Ice Index south, G) on
   // the snow-free monthly ground. Lit like the ground under it, so it keeps
   // the terrain's shading; snow over dark forest stays a little greyer.
@@ -207,19 +222,26 @@ void main() {
     vec2 si = texture2D(uSnow, vUv).rg;
     float snowA = smoothstep(0.08, 0.7, si.r);
     float groundL = dot(dayC, vec3(0.2126, 0.7152, 0.0722));
-    vec3 snowC = vec3(0.70, 0.73, 0.78) * mix(0.80, 1.0, smoothstep(0.01, 0.08, groundL));
-    dayC = mix(dayC, snowC, snowA * 0.94);
+    // IMS says only snow or no snow. How white that looks from space depends
+    // on the ground: open steppe turns white, forest stays dark over it. The
+    // ground's own pattern shows faintly, and lasting ice keeps its detail.
+    vec3 snowC = vec3(0.80, 0.84, 0.90) * mix(0.72, 1.0, smoothstep(0.02, 0.16, groundL));
+    snowC = max(snowC, dayC);
+    dayC = mix(dayC, snowC, snowA * relief.x * 0.92 * (1.0 - water));
     // Concentration 15 % and up, fading in toward full cover.
     iceA = smoothstep(0.15, 0.80, si.g);
     dayC = mix(dayC, vec3(0.56, 0.64, 0.75), iceA * 0.92);
   }
   vec3 lit = dayC * lightCol;
-  vec3 nightC = toLinear(nightRaw);
+  // The lights map has violet ice and ground baked in; only the lights (warm,
+  // or bright) are wanted, as moonlight is worked out here.
+  float lamp = max(smoothstep(-0.01, 0.06, nightRaw.r - nightRaw.b), smoothstep(0.35, 0.60, nightRaw.r));
+  vec3 nightC = toLinear(nightRaw) * mix(0.12, 1.0, lamp);
   nightC *= 0.55 + nightC * 3.2;
   // City lights come on through dusk instead of switching at a hard line.
   float night = (1.0 - smoothstep(-0.07, 0.05, muGeo)) * uLights;
-  float moon = uMoonBright * max(dot(N, normalize(uMoonDir)), 0.0) * (1.0 - day);
-  vec3 color = lit + nightC * night + dayC * moon * 0.13;
+  vec3 moon = vec3(0.016, 0.027, 0.040) * uMoonBright * max(dot(N, normalize(uMoonDir)), 0.0) * (1.0 - day);
+  vec3 color = lit * EXPOSURE + nightC * night + dayC * moon;
   if (uSpecOn > 0.5) {
     float ocean = water * (1.0 - iceA);
     vec3 V = normalize(cameraPosition - vWorld);
@@ -235,7 +257,7 @@ void main() {
     float muV = max(dot(Ng, V), 0.0);
     float fres = 0.02 + 0.98 * pow(1.0 - max(dot(V, H), 0.0), 5.0);
     float glint = fres * exp(-(1.0 - cb2) / cb2 / (s2 * 0.36)) / (4.0 * s2 * cb2 * cb2 * max(muV, 0.12));
-    color += vec3(1.0, 0.90, 0.72) * trans * min(glint * 3.4, 1.8) * horizon * (1.0 - 0.85 * shadow) * ocean * ecl;
+    color += vec3(1.0, 0.93, 0.80) * trans * min(glint * 2.6, 1.8) * horizon * (1.0 - 0.85 * shadow) * ocean * ecl;
     // The sky mirrored in the sea, stronger at a glancing angle.
     float skyF = 0.02 + 0.98 * pow(1.0 - muV, 5.0);
     color += vec3(0.16, 0.27, 0.46) * min(skyF, 0.35) * smoothstep(-0.05, 0.35, muGeo) * ocean * ecl;
@@ -363,7 +385,7 @@ void main() {
   // air's blue, and layers are mixed after gamma, which overstates a thin
   // veil: less of it there, all of it toward the edge of the disc.
   float down = hg / RG;
-  vec3 col = sum * 3.14159265 * uGain * mix(1.35, 0.26, smoothstep(0.0, 0.75, down));
+  vec3 col = sum * 3.14159265 * uGain * mix(1.35, 0.20, smoothstep(0.0, 0.75, down));
   col *= moonEclipse(vP, normalize(uSunDir));
   if (max(col.r, max(col.g, col.b)) < 2e-5) discard;
   col = earthTone(col);
@@ -422,6 +444,14 @@ void main() {
         loadFirst("earth-specular", false, 1),
         loadFirst("earth-normal", false, q)
       ]);
+      if (!this.reliefTex) {
+        const relief = await loadTex("textures/earth-relief.jpg", false);
+        if (relief) {
+          relief.format = RGFormat;
+          this.reliefTex = relief;
+          this.surf.uniforms.uRelief.value = relief;
+        }
+      }
       this._texTier = q >= 3 ? 3 : q >= 2 ? 2 : 1;
       if (day) {
         this.dayTex = day;
@@ -507,6 +537,7 @@ void main() {
           uSharpen: { value: level > 0 ? 0.2 : 0 },
           uSnow: { value: this.snowTex || placeholder(0, 0, 0, 0) },
           uSnowOn: { value: this.snowTex ? 1 : 0 },
+          uRelief: { value: this.reliefTex || placeholder(255, 128, 128, 255) },
           uSunDir: { value: new Vector3() },
           uMoonDir: { value: new Vector3() },
           uMoonAmp: { value: 0 },

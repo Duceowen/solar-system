@@ -121,64 +121,22 @@ uniform float uMix;
 uniform float uHasB;
 uniform float uW;
 uniform float uF;
-uniform float uMask;
-uniform float uPart;
-uniform float uD;
-uniform float uRk;
-uniform float uDp;
-uniform float uRd;
-uniform float uTint;
 varying vec2 vUv;
 ${LOG_FRAG}
-vec3 discAt(vec2 t) {
-  vec3 a = texture2D(uA, t).rgb;
-  return uHasB > 0.5 ? mix(a, texture2D(uB, t).rgb, uMix) : a;
-}
 void main() {
-  // p: solar radii from the disc centre (uF: disc radius / half the frame).
+  // The corona round the limb, from the film (its face is laid on the globe
+  // itself: sun.js SUN_FRAG). p: solar radii from the disc centre (uF: disc
+  // radius / half the frame). It fades out well inside the frame: no square
+  // border.
   vec2 p = (vUv - 0.5) * 2.0 / uF;
   float r = length(p);
-  // Two parts: the face (opaque, so nothing behind the Sun shows through,
-  // blended over the 3D Sun by uW) and the corona round it (additive).
   float aa = fwidth(r) * 1.5;
-  float inside = 1.0 - smoothstep(1.0 - aa, 1.0, r);
-  if (uPart < 0.5 ? r > 1.0 : r < 1.0 - aa) discard;
+  if (r < 1.0 - aa) discard;
   vec2 t = vec2(vUv.x, 1.0 - vUv.y);
-  vec3 c = discAt(t);
-  if (uTint > 0.5) {
-    // HMI visible light is a grey photo. Coloured like the 3D Sun's visible
-    // light (sun.js SUN_FRAG): its own limb darkening, as a ratio to the
-    // disc centre (four samples 0.2 radii out, so one sunspot can't skew
-    // it), times the same white-to-orange limb colour. Turning the camera
-    // then crossfades between two Suns that match.
-    float o = 0.1 * uF;
-    float c0 = 0.25 * (discAt(vec2(0.5 + o, 0.5)).r + discAt(vec2(0.5 - o, 0.5)).r + discAt(vec2(0.5, 0.5 + o)).r + discAt(vec2(0.5, 0.5 - o)).r);
-    float muc = sqrt(max(1.0 - r * r, 0.0));
-    vec3 cWhite = mix(vec3(1.0, 0.64, 0.34), vec3(1.0, 0.95, 0.86), pow(muc, 0.45)) * 0.88;
-    c = vec3(c.r / max(c0, 0.05)) * cWhite;
-  }
-  if (uPart < 0.5) {
-    gl_FragColor = vec4(c, uW * inside);
-    // Depth of the real sphere here (not of the flat quad), so field lines
-    // and planets go behind the Sun's face exactly as with the 3D Sun.
-    // The ray from the camera through this point of the quad (lateral
-    // offset rho, the quad uDp away) meets the sphere (radius uRk, centre uD
-    // away) at view depth z.
-    float rho = r * uRd;
-    float len = sqrt(rho * rho + uDp * uDp);
-    float uc = uD * uDp / len;
-    float t = uc - sqrt(max(uc * uc - uD * uD + uRk * uRk, 0.0));
-    float z = t * uDp / len + uRk * 0.003;
-    logFrag();
-    gl_FragDepth = log2(1.0 + z) * logDepthBufFC * 0.5;
-    return;
-  } else {
-    // The corona fades out well inside the frame: no square border. The
-    // magnetogram has no corona.
-    float fade = (1.0 - smoothstep(1.26, 1.5, r)) * (1.0 - inside);
-    if (uMask > 0.5) fade = 0.0;
-    gl_FragColor = vec4(c * fade * uW, 1.0);
-  }
+  vec3 c = texture2D(uA, t).rgb;
+  if (uHasB > 0.5) c = mix(c, texture2D(uB, t).rgb, uMix);
+  float fade = (1.0 - smoothstep(1.26, 1.5, r)) * smoothstep(1.0 - aa, 1.0, r);
+  gl_FragColor = vec4(c * fade * uW, 1.0);
   logFrag();
 }`;
 let SUNX_LINE_VERT = `
@@ -590,7 +548,19 @@ let sunxPfssWorker = function sunxPfssWorker() {
     }
     st.loops.sort((a, b) => b.top - a.top);
     st.loops = st.loops.slice(0, 12);
-    return { pos: new Float32Array(pos), col: new Float32Array(col), stats: st, keys, monopole: mono, bad, ms: Date.now() - t0 };
+    // The measured field itself as a small grey map: longitude 0 to 360 across,
+    // latitude up, mid-grey for none.
+    const mag = new Uint8Array(360 * 180);
+    for (let y = 0; y < 180; y++) {
+      const fj = Math.min(ny - 1, Math.max(0, (Math.sin((y - 89.5) * Math.PI / 180) - H.CRVAL2) / H.CDELT2 + H.CRPIX2 - 1));
+      const j0 = Math.min(ny - 2, Math.floor(fj)), tj = fj - j0;
+      for (let x = 0; x < 360; x++) {
+        const i = ((Math.round((x + 0.5 - H.CRVAL1) / H.CDELT1 + H.CRPIX1 - 1) % nx) + nx) % nx;
+        const b = B[j0 * nx + i] * (1 - tj) + B[(j0 + 1) * nx + i] * tj;
+        mag[y * 360 + x] = Math.round(127.5 + 127.5 * Math.tanh(b / 60));
+      }
+    }
+    return { mag, pos: new Float32Array(pos), col: new Float32Array(col), stats: st, keys, monopole: mono, bad, ms: Date.now() - t0 };
   }
   self.onmessage = (ev) => {
     try {
@@ -751,7 +721,7 @@ let SunX = {
     try {
       const meta = await this._json("data/sun/gong.json");
       const t = sunxParse(meta.time);
-      if (this.pfss && this.pfss.time >= t) return;
+      if (this.pfss && this.pfss.time >= t && this.pfss.magTex) return;
       const r = await fetch(meta.file + "?t=" + encodeURIComponent(meta.time));
       if (!r.ok) throw new Error("GONG map: HTTP " + r.status);
       const buf = await r.arrayBuffer();
@@ -764,7 +734,7 @@ let SunX = {
       console.info("PFSS: GONG keys used", out.keys, "monopole removed", out.monopole.toFixed(3), "G; bad pixels", out.bad, ";", out.ms, "ms;", out.stats.closed, "closed,", out.stats.open, "open lines");
       out.url = meta.url;
       this._takePfss(out, false);
-      kvSet("sunx-pfss", { time: out.time, pos: out.pos, col: out.col, stats: out.stats, url: out.url });
+      kvSet("sunx-pfss", { time: out.time, pos: out.pos, col: out.col, mag: out.mag, stats: out.stats, url: out.url });
     } catch (err) {
       note(err);
     } finally {
@@ -772,7 +742,18 @@ let SunX = {
     }
   },
   _takePfss(d, cached) {
-    this.pfss = { time: d.time, stats: d.stats, url: d.url, cached };
+    if (this.pfss && this.pfss.magTex) this.pfss.magTex.dispose();
+    let magTex = null;
+    if (d.mag) {
+      const px = new Uint8Array(360 * 180 * 4).fill(255);
+      for (let i = 0; i < d.mag.length; i++) px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = d.mag[i];
+      magTex = new DataTexture(px, 360, 180, RGBAFormat, UnsignedByteType);
+      magTex.colorSpace = NoColorSpace;
+      magTex.wrapS = RepeatWrapping;
+      magTex.minFilter = magTex.magFilter = LinearFilter;
+      magTex.needsUpdate = true;
+    }
+    this.pfss = { time: d.time, stats: d.stats, url: d.url, cached, magTex };
     const g = new BufferGeometry();
     g.setAttribute("position", new Float32BufferAttribute(d.pos, 3));
     g.setAttribute("color", new Float32BufferAttribute(d.col, 3));
@@ -908,7 +889,22 @@ let SunX = {
     this._drop(L.A);
     this._drop(L.B);
     if (L.pend && L.pend.bmp && L.pend.bmp.close) L.pend.bmp.close();
+    if (L.look) L.look.tex.dispose();
     this._loop = null;
+  },
+  // The film's palette and quiet brightness (as sun.js _lut), so the far
+  // side's map can be drawn in the same colours.
+  _look(bmp) {
+    try {
+      const c = document.createElement("canvas");
+      c.width = c.height = 512;
+      const g = c.getContext("2d", { willReadFrequently: true });
+      g.drawImage(bmp, 0, 0, 512, 512);
+      return this.sun._lut(g, 512, 512, new Vector3(0.5, 0.5, this._discF() / 2));
+    } catch (err) {
+      note(err);
+      return null;
+    }
   },
   // Advances the loop: 6 frames a second with a crossfade, a 1 s hold on the newest.
   _play(src) {
@@ -945,6 +941,7 @@ let SunX = {
         const k = n - 1;
         L.pend = { k, p: this._decode(L.list[k].file).then((b) => { L.pend.bmp = b; }).catch((e) => { note(e); L.pend.err = true; }) };
       } else if (L.pend.bmp && this._loop === L) {
+        L.look = this._look(L.pend.bmp);
         L.A = this._tex(L.pend.bmp);
         L.i = L.pend.k;
         L.pend = null;
@@ -1021,8 +1018,6 @@ let SunX = {
       this._next.pfss = now + 36e5;
       this._runPfss();
     }
-    // The disc: shown while the camera looks from the Earth's side (within
-    // about 35 degrees; gone by 55), crossfading with the 3D Sun.
     const cam = camera.position;
     const toCam = cam.clone().sub(sun.pos);
     const d = toCam.length();
@@ -1033,21 +1028,48 @@ let SunX = {
     // screen at the Sun never got its first frame loaded.
     if (!discView && now - (this._discAt || 0) > 3e3) this._stopLoop();
     let frame = discView ? this._play(String(v.hv)) : null;
-    // forceW: for tests only (index.html?dbg=1), to compare the disc with the 3D Sun.
-    const want = this.forceW != null ? (frame ? this.forceW : 0) : frame ? smooth01((cosA - Math.cos(55 * SUNX_D)) / (Math.cos(35 * SUNX_D) - Math.cos(55 * SUNX_D))) : 0;
-    this.w = want;
     this.frame = frame;
-    this._disc(sun, V, d, frame, want, v);
-    // The disc's face blends over the 3D Sun; the halo fades as the SDO
-    // corona takes over. At full disc the 3D Sun is not drawn at all.
-    // HMI (visible light, magnetogram) photos stop at the limb: no corona.
-    // There the 3D glow stays, so it doesn't vanish and return as the
-    // camera turns.
-    const ownCorona = !!(v.hv && v.hv !== 18 && v.hv !== 19);
+    // How much of the film's side of the Sun is in view (its caption, the
+    // flares drawn lighter over it): all of it until it is edge-on.
+    const ramp = (a, b) => smooth01((cosA - Math.cos(b * SUNX_D)) / (Math.cos(a * SUNX_D) - Math.cos(b * SUNX_D)));
+    this.w = frame ? ramp(70, 100) : 0;
+    // The film lies on the globe, so it turns with the Sun. Seen from the
+    // Earth's side it reaches the limb; turned away, where it was filmed
+    // edge-on, it gives way ever more widely to the 360-degree map.
     const u = sun.uniforms;
-    u.uShow.value = ownCorona ? 1 - want : 1;
-    sun.mesh.visible = want < 0.999;
-    sun.halo.visible = !ownCorona || want < 0.999;
+    const now2 = performance.now();
+    this._in = frame ? Math.min(1, (this._in || 0) + Math.min(0.1, (now2 - (this._inAt || now2)) / 1e3) / 0.8) : discView ? 0 : this._in;
+    this._inAt = now2;
+    const film = !!(discView && frame), face = ramp(4, 40);
+    u.uVOn.value = film ? smooth01(this._in) : 0;
+    u.uVKind.value = film ? v.hv === 18 ? 1 : v.hv === 19 ? 2 : 0 : 0;
+    u.uVA.value = film ? frame.A : null;
+    u.uVB.value = film ? frame.B || frame.A : null;
+    u.uVMix.value = film && frame.B ? frame.mix : 0;
+    u.uVF.value = this._discF();
+    u.uVEdge.value.set(0.34 * (1 - face), 0.03 + 0.72 * (1 - face));
+    // The map behind it in the film's own colours.
+    const look = film && this._loop && this._loop.look;
+    if (look && u.uVKind.value === 0) {
+      u.uLut.value = look.tex;
+      u.uHasLut.value = 1;
+      u.uLutMed.value = look.med;
+    }
+    const mt = magView && this.pfss && this.pfss.magTex;
+    u.uMag.value = mt || null;
+    u.uHasMag.value = mt ? 1 : 0;
+    if (mt) {
+      u.uMagL0.value = sunCarringtonL0(sky.date.getTime()) * SUNX_D;
+      u.uMagQ.value = look ? look.med : 0.5;
+    }
+    // Its corona, as the Earth sees it, eases into the 3D Sun's glow as the
+    // camera turns. HMI's photos (visible light, magnetogram) have none.
+    const ownCorona = !!(film && v.hv !== 18 && v.hv !== 19);
+    const want = ownCorona ? face * u.uVOn.value : 0;
+    this._corona(sun, V, d, frame, want);
+    u.uShow.value = 1 - want;
+    sun.mesh.visible = true;
+    sun.halo.visible = want < 0.999;
     // Field lines, turned with the Sun: Carrington -> Stonyhurst is a turn
     // by -L0 about the pole.
     if (this.lines) {
@@ -1064,63 +1086,48 @@ let SunX = {
     }
     this._flares(sun, sky, camera, V, atSun);
   },
-  _disc(sun, V, d, frame, w, v) {
-    if (!this.disc) {
-      const uniforms = { uA: { value: null }, uB: { value: null }, uMix: { value: 0 }, uHasB: { value: 0 }, uW: { value: 0 }, uF: { value: SUNX_R1AU / 2.9 / 512 }, uMask: { value: 0 }, uPart: { value: 0 }, uD: { value: 0 }, uRk: { value: 0 }, uDp: { value: 1 }, uRd: { value: 1 }, uTint: { value: 0 }, logDepthBufFC: { value: 1 } };
-      // The face: normal blending, writes depth (hides what is behind the Sun).
-      this.discMat = new ShaderMaterial({ uniforms, vertexShader: SUNX_DISC_VERT, fragmentShader: SUNX_DISC_FRAG, transparent: true, depthWrite: true });
-      // The corona: additive, behind planets in front of the Sun.
-      const cu = Object.assign({}, uniforms, { uPart: { value: 1 } });
-      this.coronaMat = new ShaderMaterial({ uniforms: cu, vertexShader: SUNX_DISC_VERT, fragmentShader: SUNX_DISC_FRAG, transparent: true, depthWrite: false, blending: AdditiveBlending });
-      materials.push(this.discMat, this.coronaMat);
-      const geo = new PlaneGeometry(2, 2);
-      this.disc = new Mesh(geo, this.discMat);
-      this.corona = new Mesh(geo, this.coronaMat);
-      for (const m of [this.disc, this.corona]) {
-        m.frustumCulled = false;
-        m.matrixAutoUpdate = false;
-        sun.group.parent.add(m);
-      }
-      this.disc.renderOrder = 1;
+  // The Sun's radius in the film, as a part of half its width.
+  _discF() {
+    const F = this.frames || {};
+    return (F.rArcsec || SUNX_R1AU) / (F.scale || 2.9) / ((F.size || 1024) / 2);
+  },
+  _corona(sun, V, d, frame, w) {
+    if (!this.corona) {
+      const uniforms = { uA: { value: null }, uB: { value: null }, uMix: { value: 0 }, uHasB: { value: 0 }, uW: { value: 0 }, uF: { value: 1 }, logDepthBufFC: { value: 1 } };
+      // Additive, behind planets in front of the Sun.
+      this.coronaMat = new ShaderMaterial({ uniforms, vertexShader: SUNX_DISC_VERT, fragmentShader: SUNX_DISC_FRAG, transparent: true, depthWrite: false, blending: AdditiveBlending });
+      materials.push(this.coronaMat);
+      this.corona = new Mesh(new PlaneGeometry(2, 2), this.coronaMat);
+      this.corona.frustumCulled = false;
+      this.corona.matrixAutoUpdate = false;
       this.corona.renderOrder = 1;
+      sun.group.parent.add(this.corona);
     }
-    this.disc.visible = this.corona.visible = !!(frame && frame.A && w > 0.001);
-    if (!this.disc.visible) return;
-    const u = this.discMat.uniforms;
+    this.corona.visible = !!(frame && frame.A && w > 0.001);
+    if (!this.corona.visible) return;
+    const u = this.coronaMat.uniforms;
     u.uA.value = frame.A;
     u.uB.value = frame.B || frame.A;
     u.uHasB.value = frame.B ? 1 : 0;
     u.uMix.value = frame.mix;
     u.uW.value = w;
-    u.uMask.value = v.hv === 19 ? 1 : 0;
-    u.uTint.value = v.hv === 18 ? 1 : 0;
-    const scale = this.frames && this.frames.scale || 2.9, size = this.frames && this.frames.size || 1024;
-    const f = (this.frames && this.frames.rArcsec || SUNX_R1AU) / scale / (size / 2);
-    u.uF.value = f;
+    const f = u.uF.value = this._discF();
     // On the plane through the Sun's near point, facing the camera: there the
     // Sun's outline (its tangent cone from the camera) has radius
     // d' R / sqrt(d^2 - R^2). Image up = solar north as projected, west right.
     const R = SUN_R;
-    u.uD.value = d;
-    u.uRk.value = R;
-    const dp = d - R * 1.002;
-    const rd = dp * R / Math.sqrt(Math.max(1, d * d - R * R));
-    const S = rd / f;
-    u.uDp.value = dp;
-    u.uRd.value = rd;
+    const S = (d - R * 1.002) * R / Math.sqrt(Math.max(1, d * d - R * R)) / f;
     let Np = sun.pole.clone().addScaledVector(V, -sun.pole.dot(V));
     if (Np.lengthSq() < 1e-8) Np = sun.uniforms.uN.value.clone().addScaledVector(V, -sun.uniforms.uN.value.dot(V));
     Np.normalize();
     const Rp = new Vector3().crossVectors(Np, V).normalize();
     const c = sun.pos.clone().addScaledVector(V, R * 1.002);
-    this.disc.matrix.set(
+    this.corona.matrix.set(
       Rp.x * S, Np.x * S, V.x * S, c.x,
       Rp.y * S, Np.y * S, V.y * S, c.y,
       Rp.z * S, Np.z * S, V.z * S, c.z,
       0, 0, 0, 1
     );
-    this.disc.matrixWorldNeedsUpdate = true;
-    this.corona.matrix.copy(this.disc.matrix);
     this.corona.matrixWorldNeedsUpdate = true;
   },
   // ---- flares ------------------------------------------------------------------

@@ -49,7 +49,7 @@
     moonSize: 1,
     focus: 0,
     showMilkyWay: true,
-    clockMode: 0,
+    clockMode: 2,
     hour12: false,
     offsetHours: 0,
     offsetDays: 0,
