@@ -481,9 +481,9 @@ void main() {
       let bytes = 0;
       const info = [];
       for (const tex of textures) {
-        const img = tex && tex.image;
-        const w = img && (img.width || img.image && img.image.width) || 0;
-        const h = img && (img.height || img.image && img.image.height) || 0;
+        const img = tex && tex.image, size = tex && tex.userData.size;
+        const w = size ? size[0] : img && (img.width || img.image && img.image.width) || 0;
+        const h = size ? size[1] : img && (img.height || img.image && img.image.height) || 0;
         if (!w || !h) continue;
         const n = Math.round(w * h * 4 * 4 / 3);
         bytes += n;

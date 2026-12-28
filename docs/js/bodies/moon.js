@@ -202,6 +202,7 @@ void main() {
         // comes through the close-zoom loader (PlanetBody._lod) when near.
         const [c, n] = await Promise.all([textureFromUrl("textures/moon-color.jpg", 2048), textureFromUrl("textures/moon-normal.jpg")]);
         if (!c || !n) throw new Error("Moon maps did not load");
+        c.userData.small = smallCopy(c.image, 1024); // for _detailGain
         this.mat.uniforms.uColor.value = polishTexture(c, true);
         this.mat.uniforms.uNormal.value = polishTexture(n, false);
         this.mat.uniforms.uReady.value = 1;
@@ -246,7 +247,7 @@ void main() {
       this.mesh.matrix.copy(this.rot4);
       this.mesh.matrixWorldNeedsUpdate = true;
       if (rig2) this._detail(rig2);
-      if (rig2 && camera2) PlanetBody.prototype._lod.call(this, camera2.position.distanceTo(this.pos));
+      if (rig2 && camera2) PlanetBody.prototype._lod.call(this, headingDist(this.cfg, rig2, camera2.position.distanceTo(this.pos)));
       const sunPos = sky2.sunDir.clone().multiplyScalar(sky2.sunDistKm);
       const u = this.mat.uniforms;
       u.uSun.value.copy(sunPos).sub(this.pos).normalize();
@@ -437,7 +438,7 @@ void main() {
     _detailGain(canvas, box) {
       // The always-loaded map (the close-zoom 4K one keeps no image on the CPU).
       const baseTex = this._loTex || this.mat.uniforms.uColor.value;
-      const base = baseTex && baseTex.image;
+      const base = baseTex && (baseTex.userData.small || baseTex.image);
       if (!base || !base.width) return 1;
       const mean = (src, sx, sy, sw, sh) => {
         const c = document.createElement("canvas");

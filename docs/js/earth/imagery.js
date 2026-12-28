@@ -59,16 +59,16 @@
       // move a little every day.
       const key = `${a}:${b}:${Math.round(w * 96)}`;
       const label = `${MONTH_NAMES[a]} ${Math.round((1 - w) * 100)}% and ${MONTH_NAMES[b]} ${Math.round(w * 100)}%`;
-      if (key === this.key && this.canvas) return { canvas: this.canvas, fresh: false, label };
+      if (key === this.key && this.tex) return { fresh: false, label };
       const url = (m) => `textures/bmng/world-snowfree.2004${String(m + 1).padStart(2, "0")}.jpg`;
       const [A, B] = await Promise.all([loadBitmap(url(a)), w > 0.004 ? loadBitmap(url(b)) : null]);
       if (!A) return null;
-      if (!this.canvas) {
-        this.canvas = document.createElement("canvas");
-        this.canvas.width = A.width;
-        this.canvas.height = A.height;
-      }
-      const g = this.canvas.getContext("2d");
+      // (The canvas is let go once it is on the GPU, see _fromWeb. Drawn on the
+      // CPU: a GPU canvas leaves copies of every image in the browser's cache.)
+      if (!this.canvas) this.canvas = document.createElement("canvas");
+      this.canvas.width = A.width;
+      this.canvas.height = A.height;
+      const g = this.canvas.getContext("2d", { willReadFrequently: true });
       g.globalAlpha = 1;
       g.drawImage(A, 0, 0, this.canvas.width, this.canvas.height);
       if (B) {
@@ -78,10 +78,9 @@
       }
       A.close && A.close();
       B && B.close && B.close();
-      const fresh = this.key !== key;
       this.key = key;
       this.label = label;
-      return { canvas: this.canvas, fresh, label };
+      return { canvas: this.canvas, fresh: true, label };
     },
     async loadMeta() {
       if (this.meta && Date.now() - this.metaAt < 20 * 6e4) return this.meta;
@@ -190,11 +189,6 @@
   let Imagery = class {
     constructor(earth2) {
       this.earth = earth2;
-      this.canvas = document.createElement("canvas");
-      const edge = (state.quality | 0) >= 2 ? 4096 : 2048;
-      this.canvas.width = edge;
-      this.canvas.height = edge / 2;
-      this.ctx = this.canvas.getContext("2d", { willReadFrequently: true });
       this.timer = 0;
       this.detailKey = "";
       this.detailBusy = false;
@@ -212,7 +206,7 @@
       if (local && local.dayFresh) {
         const tex = await textureFromUrl("textures/earth-live.jpg?t=" + encodeURIComponent(local.meta.generated_at));
         if (tex) {
-          this.ref = tex.image;
+          this.ref = smallCopy(tex.image);
           this.earth.setDayTexture(tex);
           this._surfaceWidth = 0;
           sources.day = {
@@ -233,10 +227,14 @@
       // Today's snow and sea ice go on top in the shader (Seasons below).
       const sea = await Seasons.ground(simDate());
       if (sea) {
-        this.ref = sea.canvas;
         // One texture, refilled from the same canvas when the blend moves on.
-        if (!Seasons.tex) Seasons.tex = new CanvasTexture(sea.canvas);
-        else if (sea.fresh) Seasons.tex.needsUpdate = true;
+        if (sea.fresh) {
+          Seasons.ref = smallCopy(sea.canvas);
+          if (!Seasons.tex) Seasons.tex = new CanvasTexture(sea.canvas);
+          else Seasons.tex.needsUpdate = true;
+          dropCanvasAfterUpload(Seasons.tex);
+        }
+        this.ref = Seasons.ref;
         if (this.earth.dayTex !== Seasons.tex) {
           const prev = this.earth.dayTex;
           this.earth.setDayTexture(Seasons.tex);
@@ -260,8 +258,8 @@
       if (bmp) {
         const canvas = bitmapCanvas(bmp);
         bmp.close && bmp.close();
-        this.ref = canvas;
-        this.earth.setDayTexture(new CanvasTexture(canvas));
+        this.ref = smallCopy(canvas);
+        this.earth.setDayTexture(dropCanvasAfterUpload(new CanvasTexture(canvas)));
         this._surfaceWidth = width;
         sources.day = {
           label: "NASA Blue Marble",
@@ -276,12 +274,18 @@
       if (this.earth.dayTex && this._surfaceWidth === -1) return;
       const tex = await textureFromUrl("textures/earth-day.jpg");
       if (tex) {
-        this.ref = tex.image;
+        this.ref = smallCopy(tex.image);
         this.earth.setDayTexture(tex);
         this._surfaceWidth = -1;
       }
     }
     async _fromWebSwaths() {
+      if (!this.canvas) {
+        this.canvas = document.createElement("canvas");
+        this.canvas.width = (state.quality | 0) >= 2 ? 4096 : 2048;
+        this.canvas.height = this.canvas.width / 2;
+        this.ctx = this.canvas.getContext("2d", { willReadFrequently: true });
+      }
       const W = this.canvas.width;
       const H = this.canvas.height;
       const base = await loadBitmap("textures/earth-day.jpg");
@@ -393,8 +397,9 @@
       // soon as it lands, and the sharp one fetched as pieces at the same time.
       const quick = loadBitmap(wms({ layers: layer, time: "", w: Math.round(W / 4), h: Math.round(H / 4), bbox: `${south},${west},${north},${east}` })).then((q) => {
         if (!q || !this.earth.surf || this.detailArea === null || this._detailSharp === key) return;
-        const qb = night ? q : matchTileToBase(q, this.ref || this.canvas, west, south, east, north);
-        const qt = polishTexture(new CanvasTexture(bitmapCanvas(qb)), true);
+        const qb = night ? bitmapCanvas(q) : matchTileToBase(q, this.ref, west, south, east, north);
+        q.close && q.close();
+        const qt = dropCanvasAfterUpload(polishTexture(new CanvasTexture(qb), true));
         const prev = this.earth.surf.uniforms.uDetail.value;
         this._applyDetail(qt, west, south, east, north, night);
         if (prev && prev !== qt && ![...this.tileCache.values()].some((c) => c.tex === prev)) prev.dispose();
@@ -405,7 +410,7 @@
       const sheet = document.createElement("canvas");
       sheet.width = W;
       sheet.height = H;
-      const sg = sheet.getContext("2d");
+      const sg = sheet.getContext("2d", { willReadFrequently: true });
       const parts = [];
       for (let j = 0; j < ny; j++) {
         for (let i = 0; i < nx; i++) {
@@ -431,8 +436,8 @@
         this.detailArea = null;
         return;
       }
-      if (!night) bmp = matchTileToBase(bmp, this.ref || this.canvas, west, south, east, north);
-      const tex = polishTexture(new CanvasTexture(bitmapCanvas(bmp)), true);
+      if (!night) matchToBase(bmp, this.ref, west, south, east, north);
+      const tex = dropCanvasAfterUpload(polishTexture(new CanvasTexture(bmp), true));
       this.tileCache.set(key, { tex });
       // These are large now (up to 7680 x 3072), so keep only a couple and free
       // their GPU memory when they drop out.
@@ -512,19 +517,29 @@
     const bmp = await loadBitmap(url, size);
     if (!bmp) return null;
     const tex = new CanvasTexture(bitmapCanvas(bmp));
-    return tex;
+    bmp.close && bmp.close();
+    return dropCanvasAfterUpload(tex);
+  };
+  // A small copy (at most `wide` across) of a map whose canvas is about to be let go.
+  let smallCopy = function smallCopy(src, wide = 2048) {
+    const c = document.createElement("canvas");
+    c.width = Math.min(wide, src.width);
+    c.height = Math.round(c.width * src.height / src.width);
+    const g = c.getContext("2d", { willReadFrequently: true });
+    g.imageSmoothingQuality = "high";
+    g.drawImage(src, 0, 0, c.width, c.height);
+    return c;
   };
   let matchTileToBase = function matchTileToBase(bmp, ref, west, south, east, north) {
-    const tile = bitmapCanvas(bmp);
+    return matchToBase(bitmapCanvas(bmp), ref, west, south, east, north);
+  };
+  // Shifts a canvas's colours, in place, to the average of the map under it.
+  let matchToBase = function matchToBase(tile, ref, west, south, east, north) {
     if (!ref || !ref.width) return tile;
     const g = tile.getContext("2d", { willReadFrequently: true });
     const img = g.getImageData(0, 0, tile.width, tile.height);
-    const rc = document.createElement("canvas");
-    rc.width = ref.width;
-    rc.height = ref.height;
-    const rg = rc.getContext("2d", { willReadFrequently: true });
-    rg.drawImage(ref, 0, 0);
-    const base = rg.getImageData(0, 0, rc.width, rc.height).data;
+    const rc = ref;
+    const base = ref.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, ref.width, ref.height).data;
     let n = 0;
     const sm = [0, 0, 0];
     const bm = [0, 0, 0];
@@ -562,7 +577,8 @@
     const c = document.createElement("canvas");
     c.width = bmp.width;
     c.height = bmp.height;
-    c.getContext("2d").drawImage(bmp, 0, 0);
+    // (On the CPU: see Seasons.ground.)
+    c.getContext("2d", { willReadFrequently: true }).drawImage(bmp, 0, 0);
     return c;
   };
   let blackFraction = function blackFraction(bmp, w, h) {

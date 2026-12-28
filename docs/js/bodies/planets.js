@@ -1000,6 +1000,12 @@ void main() {
       this.counts[pb.cfg.key] = (this.counts[pb.cfg.key] || 0) + 1;
     }
   };
+  // How close the camera is to a body, or will be once it gets there: the
+  // sharp maps start loading when the flight starts, not when it ends.
+  let headingDist = function headingDist(cfg, rig, dist) {
+    if (!rig || rig.body !== cfg.key || !(rig.alt >= 0)) return dist;
+    return Math.min(dist, rig.alt + cfg.R);
+  };
   let PlanetBody = class {
     constructor(parent, cfg) {
       this.cfg = cfg;
@@ -1550,9 +1556,10 @@ void main() {
       }
       this._offSince = 0;
       if (this._mapWanted && (big || px > 2 || fam)) this._loadMap();
-      if (cfg.tex) this._lod(dist);
+      const near2 = headingDist(cfg, rig2, dist);
+      if (cfg.tex) this._lod(near2);
       // Phobos and Deimos: their real shapes, the finer one only when close.
-      if (cfg.shape && typeof mmShapeLod === "function") mmShapeLod(this, dist);
+      if (cfg.shape && typeof mmShapeLod === "function") mmShapeLod(this, near2);
       const R = cfg.R * k;
       // Jupiter is 6.5% flatter at the poles.
       const Rp = R * (1 - (cfg.flat || 0));

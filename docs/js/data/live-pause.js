@@ -163,6 +163,8 @@
   };
   let setWallpaperPaused = function setWallpaperPaused(paused) {
     wallpaperPause.paused = !!paused;
+    // Off the graphics card while paused, back on it first thing (js/core/gpu-memory.js).
+    GpuMem.paused(isWallpaperPaused());
     if (isWallpaperPaused()) return;
     if (wallpaperPause.onResume) wallpaperPause.onResume();
     for (const job of wallpaperPause.jobs) {

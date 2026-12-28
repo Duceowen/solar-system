@@ -391,6 +391,8 @@
     return Math.min(dpr, 1);
   };
   let resize = function resize() {
+    // Asleep the canvas is one pixel; waking sets its size (js/core/gpu-memory.js).
+    if (GpuMem.asleep) return;
     const w = window.innerWidth;
     const h = Math.max(1, window.innerHeight);
     renderer.setPixelRatio(renderScale());
@@ -413,6 +415,10 @@
       lastStep = now;
       return;
     }
+    drawFrame(now);
+    GpuMem.tick(now);
+  };
+  let drawFrame = function drawFrame(now) {
     const raw = Math.min(0.1, (now - last) / 1e3);
     last = now;
     if (status.renderScale !== renderScale()) resize();
@@ -550,4 +556,8 @@
     status.ready = true;
     status.view = { lat: state.viewLat, lon: state.viewLon, alt: state.altitudeKm };
   };
+  GpuMem.init(renderer, scene, () => {
+    acc = 1;
+    drawFrame(performance.now());
+  }, resize);
   requestAnimationFrame(frame);
