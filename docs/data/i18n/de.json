@@ -463,6 +463,7 @@
 "p14":"Eruption läuft: begann 12:00 UTC bei {a}, jetzt {b}, bisheriger Höhepunkt {c}",
 "p15":"SDO-Schnellansicht als Standbild (Helioviewer nicht erreichbar)",
 "p16":"SDO-Bilder: mit freundlicher Genehmigung von NASA/SDO und den Wissenschaftsteams von AIA, EVE und HMI, über Helioviewer.org",
+"p16b":"SDO-Bilder: mit freundlicher Genehmigung von NASA/SDO und den Wissenschaftsteams von AIA, EVE und HMI, über sdo.gsfc.nasa.gov",
 "p17":"Weiße und schwarze Flecken sind das Magnetfeld der Sonne, das aus der Oberfläche heraus- bzw. in sie hineinzeigt. Sonnenflecken und Eruptionen entstehen, wo sie sich drängen.",
 "p18":"Diese Linien sind ein Computermodell, berechnet aus echten Messungen des Oberflächenmagnetismus der Sonne (NSO GONG, stündlich aktualisiert). Echte Bögen sind verdreht und ändern sich von Minute zu Minute. Karte vom {when}. Magnetfeldkarten: NSO/GONG, NSO Integrated Synoptic Program (NSF). Die Feldlinien sind ein PFSS-Modell, das dieses Hintergrundbild berechnet.",
 "p19":"Diese Linien sind ein Computermodell, berechnet aus echten Messungen des Oberflächenmagnetismus der Sonne (NSO GONG, stündlich aktualisiert). Echte Bögen sind verdreht und ändern sich von Minute zu Minute. Karte vom {when} (gespeichert). Magnetfeldkarten: NSO/GONG, NSO Integrated Synoptic Program (NSF). Die Feldlinien sind ein PFSS-Modell, das dieses Hintergrundbild berechnet.",

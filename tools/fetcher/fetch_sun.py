@@ -14,7 +14,9 @@ running (unless --force).
            first, so the newest shows at once; later only new frames, oldest
            dropped. A frame whose image id equals its neighbour's is skipped.
            -> data/sun/frames/<sourceId>/<yyyymmddThhmmss>.jpg + frames.json
-           If Helioviewer fails, the matching SDO "latest" still (fallback).
+           When Helioviewer fails or is more than 3 hours behind, the same
+           loop from NASA's own SDO image archive (sdo_frames), reframed and
+           toned to match; if that fails too, the SDO "latest" still.
   hek      flare locations (SSW Latest Events, Flare Detective). The events
            call is a snapshot of what is active at startTime, so it is asked
            at each GOES flare's peak (C1 and up, last 24 h) until HEK places
@@ -36,6 +38,7 @@ import gzip
 import io
 import json
 import logging
+import math
 import os
 import re
 import subprocess
@@ -62,6 +65,7 @@ SCALE = 2.9          # arcsec per pixel
 SIZE = 1024
 RSUN_1AU = 959.63    # Helioviewer scales every image to the Sun's size from 1 AU
 STEP_MIN = 12
+HV_LATE_H = 3        # Helioviewer further behind than this: SDO's own archive (2 h is usual for HMI)
 SPAN_H = 6
 FRAMES_EVERY = 15 * 60
 HEK_FAST, HEK_SLOW = 5 * 60, 30 * 60
@@ -167,6 +171,106 @@ def to_jpg(png_bytes, path):
     os.replace(tmp, path)
 
 
+# NASA's SDO image archive (sdo.gsfc.nasa.gov, one 1024 px JPG every 10 to 15
+# min): product, arcsec per pixel, and the tone curve per channel that turns
+# its colours into Helioviewer's (fitted on frames of the same minutes,
+# 2026-12-25; mean error on frames left out: 2 to 7 of 255).
+SDO = "https://sdo.gsfc.nasa.gov/assets/img/browse/"
+KNOTS = [0, 8, 16, 32, 48, 64, 96, 128, 160, 192, 224, 255]
+_VIS = [0, 107, 114, 129, 144, 160, 190, 218, 218, 218, 218, 218]
+_MAG = [0, 9, 19, 42, 70, 95, 117, 128, 139, 160, 199, 255]
+SDO_LIKE_HV = {
+    9: ("0131", 2.4005, [[0, 2, 9, 31, 46, 60, 88, 88, 88, 88, 88, 88], [0, 9, 19, 34, 48, 63, 95, 128, 159, 191, 221, 221], [0, 10, 18, 34, 48, 63, 95, 128, 159, 190, 221, 221]]),
+    10: ("0171", 2.4005, [[0, 0, 0, 4, 13, 24, 48, 75, 105, 138, 174, 232], [0, 0, 1, 8, 19, 32, 59, 91, 125, 164, 203, 203], [0, 3, 9, 9, 9, 14, 30, 55, 74, 74, 74, 74]]),
+    13: ("0304", 2.4005, [[0, 4, 5, 9, 12, 20, 53, 92, 139, 183, 234, 255], [0, 3, 11, 31, 55, 81, 128, 184, 184, 184, 184, 184], [0, 3, 13, 36, 36, 36, 36, 36, 36, 36, 36, 36]]),
+    18: ("HMII", 2.0170, [_VIS] * 3),
+    19: ("HMIB", 2.0170, [_MAG] * 3),
+}
+_sdo_days = {}
+
+
+def sdo_list(day):
+    """The archive's file names for one UTC day (fetched once per run)."""
+    k = day.strftime("%Y/%m/%d/")
+    if k not in _sdo_days:
+        try:
+            page = get(SDO + k)[0].decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise
+            page = ""  # just after midnight: no folder yet
+        _sdo_days[k] = re.findall(r'href="(\d{8}_\d{6}_1024_\w+\.jpg)"', page)
+    return _sdo_days[k]
+
+
+def sun_dist_au(t):
+    g = math.radians(357.529 + 0.98560028 * (t.timestamp() / 86400 - 10957.5))
+    return 1.00014 - 0.01671 * math.cos(g) - 0.00014 * math.cos(2 * g)
+
+
+def sdo_to_hv(jpg, src, t, path):
+    """One archive picture, framed, toned and saved like a Helioviewer frame."""
+    import numpy as np
+    from PIL import Image
+    _, pp, curves = SDO_LIKE_HV[src]
+    im = Image.open(io.BytesIO(jpg)).convert("RGB")
+    a = np.asarray(im, dtype=np.float32).copy()
+    if pp > 2.2:
+        # AIA: the date burned in at the bottom left, faded out.
+        y, x = np.mgrid[0:a.shape[0], 0:a.shape[1]]
+        k = np.clip((y - 964) / 20, 0, 1) * np.clip((620 - x) / 40, 0, 1)
+        a *= (1 - k)[..., None]
+    im = Image.fromarray(a.astype(np.uint8))
+    # The Sun's size in the picture follows its distance; in the frames it is
+    # always its size from 1 AU.
+    w = int(round(im.width * pp / SCALE * sun_dist_au(t)))
+    im = im.resize((w, w), Image.LANCZOS)
+    c = Image.new("RGB", (SIZE, SIZE))
+    c.paste(im, ((SIZE - w) // 2, (SIZE - w) // 2))
+    a = np.asarray(c, dtype=np.float32)
+    out = np.dstack([np.interp(a[..., i], KNOTS, curves[i]) for i in range(3)])
+    y, x = np.mgrid[0:SIZE, 0:SIZE]
+    r = np.hypot(x - SIZE / 2 + 0.5, y - SIZE / 2 + 0.5) / (RSUN_1AU / SCALE)
+    if src == 19:
+        # The magnetogram's outermost pixels are blended with the black sky.
+        k = np.clip((r - 0.985) / 0.005, 0, 1)[..., None]
+        out = out * (1 - k) + 128 * k
+    lim = 1.235 if pp > 2.2 else 1.002
+    out *= np.clip((lim - r) / (0.03 if pp > 2.2 else 0.004) + 0.5, 0, 1)[..., None]
+    buf = Image.fromarray(np.clip(out + 0.5, 0, 255).astype(np.uint8))
+    tmp = path + ".tmp"
+    buf.save(tmp, "JPEG", quality=85, optimize=True)
+    os.replace(tmp, path)
+
+
+def sdo_frames(src, F, grid, index):
+    """Fills the 6-hour loop from the SDO archive; returns how many were added."""
+    prod = SDO_LIKE_HV[src][0]
+    names = []
+    for day in sorted({g.date() for g in grid}):
+        names += [n for n in sdo_list(day) if n.endswith(f"_1024_{prod}.jpg")]
+    pics = [(dt.datetime.strptime(n[:15], "%Y%m%d_%H%M%S").replace(tzinfo=dt.timezone.utc), n) for n in names]
+    if not pics or grid[0] - max(pics)[0] > dt.timedelta(hours=HV_LATE_H):
+        raise RuntimeError(f"SDO archive has no recent {prod}")
+    key, n = str(src), 0
+    held = {f["id"] for f in F["frames"]}
+    for g in grid:
+        t, name = min(pics, key=lambda p: abs((p[0] - g).total_seconds()))
+        near = any(abs((parse_t(f["t"]) - t).total_seconds()) < STEP_MIN * 30 for f in F["frames"])
+        if "sdo:" + name in held or near or abs((t - g).total_seconds()) > STEP_MIN * 60:
+            continue
+        out = t.strftime("%Y%m%dT%H%M%S") + ".jpg"
+        sdo_to_hv(get(SDO + t.strftime("%Y/%m/%d/") + name)[0], src, t, os.path.join(FRAMES_DIR, key, out))
+        F["frames"].append({"t": iso(t), "file": f"data/sun/frames/{key}/{out}", "id": "sdo:" + name})
+        F["frames"].sort(key=lambda f: f["t"])
+        held.add("sdo:" + name)
+        n += 1
+        index["generated"] = iso(utcnow())
+        write_json(os.path.join(OUT, "frames.json"), index)
+        time.sleep(0.3)
+    return n
+
+
 def frames_part(index, sources, now):
     """Brings each filter's 6-hour loop up to date. Writes frames.json after each frame."""
     path = os.path.join(OUT, "frames.json")
@@ -183,8 +287,18 @@ def frames_part(index, sources, now):
         newest_t = max((parse_t(f["t"]) for f in F["frames"]), default=None)
         ok = 0
         try:
+            # Helioviewer behind or not answering: the loop from SDO itself.
+            try:
+                late = grid[0] - closest(src, grid[0])[1] > dt.timedelta(hours=HV_LATE_H)
+            except Exception as e:
+                log.warning("frames %s: Helioviewer: %s", key, e)
+                late = True
+            if late:
+                ok = sdo_frames(src, F, grid, index)
+                if ok:
+                    log.info("frames %s: Helioviewer is behind, SDO archive used", key)
             # Newest first; once inside what is held, stop (only new frames).
-            for g in grid:
+            for g in [] if late else grid:
                 if newest_t and g <= newest_t + dt.timedelta(minutes=STEP_MIN / 2) and len(F["frames"]) >= 2:
                     # Backfill only if the loop is short of its 6 hours.
                     oldest_held = min(parse_t(f["t"]) for f in F["frames"])
@@ -264,7 +378,7 @@ def fallback_still(src, F):
 
 
 def crln_part(index):
-    F = index.get("filters", {}).get("10", {}).get("frames") or []
+    F = [f for f in index.get("filters", {}).get("10", {}).get("frames") or [] if not f["id"].startswith("sdo:")]
     if not F:
         return
     newest = F[-1]

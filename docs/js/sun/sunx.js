@@ -787,7 +787,7 @@ let SunX = {
     return null;
   },
   // The ultraviolet views straight from NOAA's GOES-19 pictures (SUVI, a few
-  // minutes old, readable by any web page): one every 15 minutes over the last
+  // minutes old, readable by any web page): one every 10 minutes over the last
   // 6 hours, fetched one by one while such a view is on, newest first. Each is
   // resized to the same framing as the SDO frames and kept small, in memory.
   _suviFrames(src) {
@@ -820,8 +820,8 @@ let SunX = {
       }).filter(Boolean);
       if (!got.length) throw new Error("SUVI list: empty");
       const end = got[got.length - 1].ms, pick = new Map();
-      // The newest in each quarter hour.
-      for (const x of got) if (end - x.ms <= 6 * 36e5) pick.set(Math.floor(x.ms / 9e5), x);
+      // The newest in each 10 minutes.
+      for (const x of got) if (end - x.ms <= 6 * 36e5) pick.set(Math.floor(x.ms / 6e5), x);
       const slots = [...pick.entries()].sort((a, b) => b[0] - a[0]);
       for (const [slot, x] of slots) {
         if (S.list.some((f) => f.slot === slot)) continue;
@@ -851,7 +851,7 @@ let SunX = {
       S.ready = true;
       setTimeout(() => old.forEach((f) => URL.revokeObjectURL(f.file)), 1e4);
       S.next = Date.now() + (S.list.length < slots.length ? 5e3 : 5 * 60e3);
-      sources.sun_suvi_loop = { label: `GOES-19 SUVI ${wl} Å`, detail: "Last 6 hours, one picture every 15 minutes", time: new Date(end), license: "Public domain (NOAA SWPC)" };
+      sources.sun_suvi_loop = { label: `GOES-19 SUVI ${wl} Å`, detail: "Last 6 hours, one picture every 10 minutes", time: new Date(end), license: "Public domain (NOAA SWPC)" };
     } catch (err) {
       S.next = Date.now() + 2 * 60e3;
       note(err);
@@ -889,6 +889,10 @@ let SunX = {
     this._drop(L.A);
     this._drop(L.B);
     if (L.pend && L.pend.bmp && L.pend.bmp.close) L.pend.bmp.close();
+    for (const e of L.q ? L.q.values() : []) {
+      e.gone = true;
+      if (e.bmp && e.bmp.close) e.bmp.close();
+    }
     if (L.look) L.look.tex.dispose();
     this._loop = null;
   },
@@ -951,38 +955,76 @@ let SunX = {
       return L.A ? { A: L.A, B: null, mix: 0, f: L.list[L.i] } : null;
     }
     if (n < 2 || L.still) return { A: L.A, B: null, mix: 0, f: L.list[L.i] };
-    // Playing: 6 frames a second with a crossfade wants a smooth draw rate.
-    requestRate(state.performanceMode ? 12 : 24, "sun-timelapse", 400);
+    // Playing: 6 frames a second, fading all the time, at a smooth draw rate
+    // (never above the user's FPS limit).
+    requestRate(state.performanceMode ? 15 : 60, "sun-timelapse", 400);
+    // The next frames are decoded ahead, so a fade never waits for one.
+    const ahead = [];
+    for (let k = 1; k <= Math.min(3, n - 1); k++) ahead.push(L.list[(L.i + k) % n].file);
+    const Q = L.q || (L.q = new Map());
+    for (const [file, e] of Q) if (!ahead.includes(file) && !(L.B && L.Bfile === file)) {
+      Q.delete(file);
+      e.gone = true;
+      if (e.bmp && e.bmp.close) e.bmp.close();
+    }
+    for (const file of ahead) {
+      if (Q.has(file) || L.B && L.Bfile === file) continue;
+      const e = { bmp: null, err: 0, gone: false };
+      Q.set(file, e);
+      this._decode(file).then((bmp) => {
+        if (e.gone) bmp.close();
+        else e.bmp = bmp;
+      }).catch((err) => {
+        note(err);
+        e.err = now;
+      });
+    }
     // Holding on the newest frame for 1 s, then back to the oldest.
     if (L.i === n - 1) {
       L.hold = (L.hold || 0) - dt;
       if (L.hold > 0) return { A: L.A, B: null, mix: 0, f: L.list[L.i] };
     }
-    const nextI = (L.i + 1) % n;
-    // Next frame decoded and uploaded as B.
-    if (!L.B) {
-      if (!L.pend) L.pend = { k: nextI, p: this._decode(L.list[nextI].file).then((b) => { L.pend.bmp = b; }).catch((e) => { note(e); L.pend.err = true; }) };
-      else if (L.pend.bmp && L.pend.k === nextI) {
-        L.B = this._tex(L.pend.bmp);
-        L.pend = null;
-        L.t = 0;
-      } else if (L.pend.err || L.pend.k !== nextI) {
-        if (L.pend.bmp && L.pend.bmp.close) L.pend.bmp.close();
-        L.pend = null;
-      }
-      return { A: L.A, B: null, mix: 0, f: L.list[L.i] };
+    const takeB = () => {
+      const file = L.list[(L.i + 1) % n].file, e = Q.get(file);
+      if (e && e.err && now - e.err > 2e3) Q.delete(file); // tried again
+      if (!e || !e.bmp) return false;
+      L.B = this._tex(e.bmp);
+      L.Bfile = file;
+      Q.delete(file);
+      return true;
+    };
+    // The list changed under the fade: the next frame is another one now.
+    if (L.B && L.Bfile !== L.list[(L.i + 1) % n].file) {
+      this._drop(L.B);
+      L.B = null;
+      L.t = 0;
     }
-    // From the newest straight back to the oldest: a cut, not a crossfade.
-    const wrap = nextI === 0;
-    L.t += dt * 6;
-    if (L.t >= 1 || wrap) {
+    if (!L.B && !takeB()) return { A: L.A, B: null, mix: 0, f: L.list[L.i] };
+    const next = () => {
       this._drop(L.A);
       L.A = L.B;
       L.B = null;
-      L.i = nextI;
+      L.i = (L.i + 1) % n;
+    };
+    // From the newest straight back to the oldest: a cut, not a crossfade.
+    if (L.i === n - 1) {
+      next();
       L.t = 0;
-      if (L.i === n - 1) L.hold = 1;
-      return { A: L.A, B: null, mix: 0, f: L.list[L.i] };
+      if (!takeB()) return { A: L.A, B: null, mix: 0, f: L.list[L.i] };
+    }
+    L.t += dt * 6;
+    if (L.t >= 1) {
+      next();
+      // (What is left of the step goes on into the next fade: no pause.)
+      L.t = Math.min(0.99, L.t - 1);
+      if (L.i === n - 1) {
+        L.hold = 1;
+        L.t = 0;
+      }
+      if (!L.t || !takeB()) {
+        L.t = 0;
+        return { A: L.A, B: null, mix: 0, f: L.list[L.i] };
+      }
     }
     return { A: L.A, B: L.B, mix: L.t, f: L.list[L.i] };
   },
@@ -1332,7 +1374,7 @@ let SunX = {
       const L = this._loop;
       const fb = L && L.still;
       parts.push(fb ? `<div class="dim">SDO quick-look still (Helioviewer unavailable)</div>` : "");
-      parts.push(this.frame.f && this.frame.f.suvi ? `<div class="pn-credit">Images: NOAA GOES-19 SUVI</div>` : `<div class="pn-credit">SDO images: Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams, via Helioviewer.org</div>`);
+      parts.push(this.frame.f && this.frame.f.suvi ? `<div class="pn-credit">Images: NOAA GOES-19 SUVI</div>` : `<div class="pn-credit">SDO images: Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams, via ${this.frame.f && String(this.frame.f.id).startsWith("sdo:") ? "sdo.gsfc.nasa.gov" : "Helioviewer.org"}</div>`);
     }
     if (v && v.mag) {
       parts.push(`<div style="margin-top:6px">White and black patches are the Sun's magnetic field pointing out of and into the surface. Sunspots and flares happen where they crowd together.</div>`);
@@ -1379,7 +1421,7 @@ let SunX = {
     // (GONG, DONKI and DSN register where they load.)
     const F = this.frames;
     const newest = F && F.filters ? Math.max(...Object.values(F.filters).map((f) => f.frames && f.frames.length ? Date.parse(f.frames[f.frames.length - 1].t) : 0)) : 0;
-    if (newest) sources.sun_sdo = { label: "SDO images of the Sun", detail: "AIA 304/171/131 Å, HMI visible light and magnetogram; last 6 hours", time: new Date(newest), license: "Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams (SDO data rules: not copyrighted, education use encouraged), via Helioviewer.org" };
+    if (newest) sources.sun_sdo = { label: "SDO images of the Sun", detail: "AIA 304/171/131 Å, HMI visible light and magnetogram; last 6 hours", time: new Date(newest), license: "Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams (SDO data rules: not copyrighted, education use encouraged), via " + (Object.values(F.filters).some((f) => (f.frames || []).some((x) => !String(x.id).startsWith("sdo:"))) ? "Helioviewer.org" : "sdo.gsfc.nasa.gov") };
     if (this.hek && this.hek.length) sources.sun_hek = { label: "Flare locations", detail: "SSW Latest Events / Flare Detective; flare times and classes from NOAA GOES", time: new Date(isFinite(this.hekAt) ? this.hekAt : Date.now()), license: "Heliophysics Events Knowledgebase, via Helioviewer.org; NOAA GOES" };
   },
   update(sky, settings, camera, rig) {

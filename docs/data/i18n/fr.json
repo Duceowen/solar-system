@@ -473,6 +473,7 @@
 "p14":"Éruption en cours : débutée à 12:00 UTC à {a}, maintenant {b}, maximum jusqu'ici {c}",
 "p15":"Image rapide SDO (Helioviewer indisponible)",
 "p16":"Images SDO : avec l'aimable autorisation de NASA/SDO et des équipes scientifiques AIA, EVE et HMI, via Helioviewer.org",
+"p16b":"Images SDO : avec l'aimable autorisation de NASA/SDO et des équipes scientifiques AIA, EVE et HMI, via sdo.gsfc.nasa.gov",
 "p17":"Les taches blanches et noires sont le champ magnétique du Soleil qui sort de la surface et y entre. Taches solaires et éruptions apparaissent là où elles se pressent.",
 "p18":"Ces lignes sont un modèle informatique construit à partir de vraies mesures du magnétisme de surface du Soleil (NSO GONG, mis à jour toutes les heures). Les vraies boucles sont torsadées et changent de minute en minute. Carte du {when}. Cartes du champ magnétique : NSO/GONG, NSO Integrated Synoptic Program (NSF). Les lignes de champ sont un modèle PFSS calculé par ce fond d'écran.",
 "p19":"Ces lignes sont un modèle informatique construit à partir de vraies mesures du magnétisme de surface du Soleil (NSO GONG, mis à jour toutes les heures). Les vraies boucles sont torsadées et changent de minute en minute. Carte du {when} (enregistrée). Cartes du champ magnétique : NSO/GONG, NSO Integrated Synoptic Program (NSF). Les lignes de champ sont un modèle PFSS calculé par ce fond d'écran.",

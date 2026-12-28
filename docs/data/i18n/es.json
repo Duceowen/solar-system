@@ -477,6 +477,7 @@
 "p14":"Fulguración en curso: empezó a las 12:00 UTC en {a}, ahora {b}, máximo hasta ahora {c}",
 "p15":"Imagen fija rápida de SDO (Helioviewer no disponible)",
 "p16":"Imágenes de SDO: cortesía de NASA/SDO y los equipos científicos de AIA, EVE y HMI, vía Helioviewer.org",
+"p16b":"Imágenes de SDO: cortesía de NASA/SDO y los equipos científicos de AIA, EVE y HMI, vía sdo.gsfc.nasa.gov",
 "p17":"Las manchas blancas y negras son el campo magnético del Sol que sale y entra en la superficie. Las manchas solares y las fulguraciones aparecen donde se amontonan.",
 "p18":"Estas líneas son un modelo informático hecho con medidas reales del magnetismo de la superficie del Sol (NSO GONG, actualizado cada hora). Los bucles reales están retorcidos y cambian minuto a minuto. Mapa del {when}. Mapas del campo magnético: NSO/GONG, NSO Integrated Synoptic Program (NSF). Las líneas de campo son un modelo PFSS calculado por este fondo de pantalla.",
 "p19":"Estas líneas son un modelo informático hecho con medidas reales del magnetismo de la superficie del Sol (NSO GONG, actualizado cada hora). Los bucles reales están retorcidos y cambian minuto a minuto. Mapa del {when} (guardado). Mapas del campo magnético: NSO/GONG, NSO Integrated Synoptic Program (NSF). Las líneas de campo son un modelo PFSS calculado por este fondo de pantalla.",

@@ -476,6 +476,7 @@
 "p14":"Brillamento in corso: iniziato alle 12:00 UTC a {a}, ora {b}, picco finora {c}",
 "p15":"Immagine rapida SDO (Helioviewer non disponibile)",
 "p16":"Immagini SDO: per gentile concessione di NASA/SDO e dei team scientifici AIA, EVE e HMI, tramite Helioviewer.org",
+"p16b":"Immagini SDO: per gentile concessione di NASA/SDO e dei team scientifici AIA, EVE e HMI, tramite sdo.gsfc.nasa.gov",
 "p17":"Le macchie bianche e nere sono il campo magnetico del Sole che esce dalla superficie ed entra in essa. Macchie solari e brillamenti nascono dove si affollano.",
 "p18":"Queste linee sono un modello al computer costruito da misure reali del magnetismo superficiale del Sole (NSO GONG, aggiornato ogni ora). Gli anelli reali sono attorcigliati e cambiano di minuto in minuto. Mappa del {when}. Mappe del campo magnetico: NSO/GONG, NSO Integrated Synoptic Program (NSF). Le linee di campo sono un modello PFSS calcolato da questo sfondo.",
 "p19":"Queste linee sono un modello al computer costruito da misure reali del magnetismo superficiale del Sole (NSO GONG, aggiornato ogni ora). Gli anelli reali sono attorcigliati e cambiano di minuto in minuto. Mappa del {when} (salvata). Mappe del campo magnetico: NSO/GONG, NSO Integrated Synoptic Program (NSF). Le linee di campo sono un modello PFSS calcolato da questo sfondo.",

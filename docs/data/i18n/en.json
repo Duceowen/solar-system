@@ -513,6 +513,7 @@
 "p14":"Flare in progress: began 12:00 UTC at {a}, now {b}, peak so far {c}",
 "p15":"SDO quick-look still (Helioviewer unavailable)",
 "p16":"SDO images: Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams, via Helioviewer.org",
+"p16b":"SDO images: Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams, via sdo.gsfc.nasa.gov",
 "p17":"White and black patches are the Sun's magnetic field pointing out of and into the surface. Sunspots and flares happen where they crowd together.",
 "p18":"These lines are a computer model built from real measurements of the Sun's surface magnetism (NSO GONG, updated hourly). Real loops are twisted and change by the minute. Map of {when}. Magnetic field maps: NSO/GONG, NSO Integrated Synoptic Program (NSF). Field lines are a PFSS model computed by this wallpaper.",
 "p19":"These lines are a computer model built from real measurements of the Sun's surface magnetism (NSO GONG, updated hourly). Real loops are twisted and change by the minute. Map of {when} (saved). Magnetic field maps: NSO/GONG, NSO Integrated Synoptic Program (NSF). Field lines are a PFSS model computed by this wallpaper.",

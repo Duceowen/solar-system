@@ -478,6 +478,7 @@
 "p14":"Erupção em andamento: começou às 12:00 UTC em {a}, agora {b}, pico até agora {c}",
 "p15":"Imagem rápida do SDO (Helioviewer indisponível)",
 "p16":"Imagens SDO: cortesia de NASA/SDO e das equipes científicas AIA, EVE e HMI, via Helioviewer.org",
+"p16b":"Imagens SDO: cortesia de NASA/SDO e das equipes científicas AIA, EVE e HMI, via sdo.gsfc.nasa.gov",
 "p17":"As manchas brancas e pretas são o campo magnético do Sol saindo e entrando na superfície. Manchas solares e erupções surgem onde elas se aglomeram.",
 "p18":"Estas linhas são um modelo de computador feito com medições reais do magnetismo da superfície do Sol (NSO GONG, atualizado de hora em hora). Os arcos reais são torcidos e mudam a cada minuto. Mapa de {when}. Mapas do campo magnético: NSO/GONG, NSO Integrated Synoptic Program (NSF). As linhas de campo são um modelo PFSS calculado por este papel de parede.",
 "p19":"Estas linhas são um modelo de computador feito com medições reais do magnetismo da superfície do Sol (NSO GONG, atualizado de hora em hora). Os arcos reais são torcidos e mudam a cada minuto. Mapa de {when} (salvo). Mapas do campo magnético: NSO/GONG, NSO Integrated Synoptic Program (NSF). As linhas de campo são um modelo PFSS calculado por este papel de parede.",
